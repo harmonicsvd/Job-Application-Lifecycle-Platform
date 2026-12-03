@@ -24,6 +24,8 @@ def sync_gmail_emails(
     """
     Fetch emails from Gmail, analyze with AI, and save job applications to database
     """
+    saved_applications = []  # Initialize before try block
+    
     try:
         # Initialize processor
         processor = EmailProcessor(user_id=current_user.id, db=db)
@@ -41,8 +43,6 @@ def sync_gmail_emails(
         # Fetch and analyze emails, filter for job applications only
         job_emails = processor.get_job_applications_only(days_back=days_back, max_results=max_results, batch_size=batch_size)
         print(f"Found {len(job_emails)} job-related emails")
-
-        saved_applications = []
 
         for item in job_emails:
             email = item['email']
@@ -180,19 +180,25 @@ def sync_gmail_emails(
         # Detect quota errors (both Gmail and Groq)
         if "Quota exceeded" in error_str or "rateLimitExceeded" in error_str or "Rate limit reached" in error_str:
             if "gmail.googleapis.com" in error_str:
+                # Return partial results with error
                 raise HTTPException(
                     status_code=429,
                     detail={
                         "error_type": "gmail_quota_exceeded",
-                        "message": "Gmail API quota exceeded. Please wait a few minutes and try again."
+                        "message": "Gmail API quota exceeded. Some emails were processed.",
+                        "saved_count": len(saved_applications),
+                        "applications": saved_applications
                     }
                 )
             elif "groq" in error_str.lower():
+                # Return partial results with error
                 raise HTTPException(
                     status_code=429,
                     detail={
                         "error_type": "groq_quota_exceeded",
-                        "message": "Groq AI quota exceeded. Please wait a minute and try again."
+                        "message": "Groq AI quota exceeded. Some emails were processed.",
+                        "saved_count": len(saved_applications),
+                        "applications": saved_applications
                     }
                 )
         raise HTTPException(status_code=500, detail=str(e))
