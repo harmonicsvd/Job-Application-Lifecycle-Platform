@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { jobsApi } from './api/jobs';
 import { RefreshCw, Settings, Trash2, ChevronDown } from 'lucide-react';
 import Navbar from './components/Navbar';
@@ -23,6 +23,9 @@ function App() {
   });
   const [showAddModal, setShowAddModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage] = useState(10);
 
   // Define fetchJobs BEFORE using it
   const fetchJobs = async () => {
@@ -81,6 +84,37 @@ function App() {
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
   }, [showSettings]);
+
+  // Calculate filteredJobs BEFORE early returns
+  const filteredJobs = jobs.filter(job => {
+    const matchesStatus = filter === 'All' || job.status === filter;
+    const matchesSearch = searchQuery === '' || 
+      job.company.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      job.role.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesStatus && matchesSearch;
+  });
+
+  // Calculate pagination with useMemo BEFORE early returns
+  const paginationData = useMemo(() => {
+    const indexOfLastItem = currentPage * itemsPerPage;
+    const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+    const currentJobs = filteredJobs.slice(indexOfFirstItem, indexOfLastItem);
+    const totalPages = Math.ceil(filteredJobs.length / itemsPerPage);
+    
+    return {
+      indexOfFirstItem,
+      indexOfLastItem,
+      currentJobs,
+      totalPages
+    };
+  }, [currentPage, itemsPerPage, filteredJobs]);
+
+  const { indexOfFirstItem, indexOfLastItem, currentJobs, totalPages } = paginationData;
+
+  // Reset page when filter or search changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filter, searchQuery]);
 
   // Show loading state while checking auth
   if (authLoading) {
@@ -167,13 +201,17 @@ function App() {
     }
   };
 
-  const filteredJobs = jobs.filter(job => {
-    const matchesStatus = filter === 'All' || job.status === filter;
-    const matchesSearch = searchQuery === '' || 
-      job.company.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      job.role.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesStatus && matchesSearch;
-  });
+  const handlePreviousPage = () => {
+    setCurrentPage(prev => Math.max(prev - 1, 1));
+  };
+
+  const handleNextPage = () => {
+    setCurrentPage(prev => Math.min(prev + 1, totalPages));
+  };
+
+  const handlePageChange = (page) => {
+    setCurrentPage(page);
+  };
 
   const statusOptions = ['Applied', 'Interviewing', 'Offer', 'Rejected', 'Withdrawn'];
   const filterOptions = ['All', 'Applied', 'Interviewing', 'Offer', 'Rejected', 'Withdrawn'];
@@ -331,61 +369,104 @@ function App() {
           <div className="text-center py-12 text-text">Loading...</div>
         ) : (
           <div className="bg-surface rounded border border-border overflow-hidden">
-            <table className="min-w-full">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-text-light uppercase">Company</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-text-light uppercase">Role</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-text-light uppercase">Status</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-text-light uppercase">Date</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-text-light uppercase">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {filteredJobs.map((job) => (
-                  <tr key={job.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-3 whitespace-nowrap text-sm font-medium text-text">
-                      {job.company}
-                    </td>
-                    <td className="px-6 py-3 whitespace-nowrap text-sm text-text-light">
-                      {job.role}
-                    </td>
-                    <td className="px-6 py-3 whitespace-nowrap text-sm">
-                      <div className="relative inline-block w-32">
-                        <select
-                          value={job.status}
-                          onChange={(e) => handleStatusChange(job.id, e.target.value)}
-                          className={`w-full appearance-none pr-8 py-1.5 px-3 rounded-md text-xs font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-1 ${
-                            job.status === 'Applied' ? 'bg-status-applied/20 text-status-applied' :
-                            job.status === 'Interviewing' ? 'bg-status-interviewing/20 text-status-interviewing' :
-                            job.status === 'Offer' ? 'bg-status-offer/20 text-status-offer' :
-                            job.status === 'Rejected' ? 'bg-status-rejected/20 text-status-rejected' :
-                            'bg-status-withdrawn/20 text-status-withdrawn'
-                          }`}
-                        >
-                          {statusOptions.map((status) => (
-                            <option key={status} value={status}>{status}</option>
-                          ))}
-                        </select>
-                        <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-text-light pointer-events-none" />
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-text-light">
-                      {job.application_date ? new Date(job.application_date).toLocaleDateString() : 'N/A'}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm">
-                      <button
-                        onClick={() => handleDelete(job.id)}
-                        className="text-status-rejected hover:opacity-80"
-                        title="Delete"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </td>
+            <div className="max-h-[500px] overflow-y-auto">
+              <table className="min-w-full table-fixed">
+                <thead className="bg-gray-50 sticky top-0">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-text-light uppercase w-1/4">Company</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-text-light uppercase w-1/4">Role</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-text-light uppercase w-32">Status</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-text-light uppercase w-28">Date</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-text-light uppercase w-16">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {currentJobs.map((job) => (
+                    <tr key={job.id} className="hover:bg-gray-50">
+                      <td className="px-4 py-3 text-sm font-medium text-text truncate" title={job.company}>
+                        {job.company}
+                      </td>
+                      <td className="px-4 py-3 text-sm text-text-light truncate" title={job.role}>
+                        {job.role}
+                      </td>
+                      <td className="px-4 py-3 text-sm">
+                        <div className="relative inline-block w-32">
+                          <select
+                            value={job.status}
+                            onChange={(e) => handleStatusChange(job.id, e.target.value)}
+                            className={`w-full appearance-none pr-8 py-1.5 px-3 rounded-md text-xs font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-1 ${
+                              job.status === 'Applied' ? 'bg-status-applied/20 text-status-applied' :
+                              job.status === 'Interviewing' ? 'bg-status-interviewing/20 text-status-interviewing' :
+                              job.status === 'Offer' ? 'bg-status-offer/20 text-status-offer' :
+                              job.status === 'Rejected' ? 'bg-status-rejected/20 text-status-rejected' :
+                              'bg-status-withdrawn/20 text-status-withdrawn'
+                            }`}
+                          >
+                            {statusOptions.map((status) => (
+                              <option key={status} value={status}>{status}</option>
+                            ))}
+                          </select>
+                          <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-text-light pointer-events-none" />
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-text-light whitespace-nowrap">
+                        {job.application_date ? new Date(job.application_date).toLocaleDateString() : 'N/A'}
+                      </td>
+                      <td className="px-4 py-3 text-sm">
+                        <button
+                          onClick={() => handleDelete(job.id)}
+                          className="text-status-rejected hover:opacity-80"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            
+            {/* Pagination */}
+            {filteredJobs.length > itemsPerPage && (
+              <div className="flex items-center justify-between px-4 py-3 border-t border-border bg-gray-50">
+                <div className="text-sm text-text-light">
+                  Showing {indexOfFirstItem + 1}-{Math.min(indexOfLastItem, filteredJobs.length)} of {filteredJobs.length}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={handlePreviousPage}
+                    disabled={currentPage === 1}
+                    className="px-3 py-1 text-sm border border-border rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Previous
+                  </button>
+                  <div className="flex gap-1">
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                      <button
+                        key={page}
+                        onClick={() => handlePageChange(page)}
+                        className={`px-3 py-1 text-sm border rounded ${
+                          currentPage === page
+                            ? 'bg-accent text-white border-accent'
+                            : 'border-border hover:bg-gray-100'
+                        }`}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    onClick={handleNextPage}
+                    disabled={currentPage === totalPages}
+                    className="px-3 py-1 text-sm border border-border rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+            
             {filteredJobs.length === 0 && (
               <div className="text-center py-12 text-text-light">
                 {searchQuery 
