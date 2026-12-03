@@ -11,7 +11,7 @@ class EmailProcessor:
         self.user_id = user_id
         self.db = db
         self.gmail_service = GmailService(user_id=user_id, db=db)
-        self.ai_service = GroqAIService()
+        self.ai_service = GroqAIService(user_id=user_id)  # Pass user_id to use their API key
     
     def fetch_and_analyze_emails(self, days_back: int = 7, max_results: int = 50, batch_size: int = 5) -> List[Dict]:
         """

@@ -4,6 +4,9 @@ from typing import Optional, List, Dict
 from app.services.ai_service import AIServiceBase
 from app.schemas_ai import EmailAnalysisResult
 from dotenv import load_dotenv
+from app.utils.encryption import decrypt_key
+from app.database import SessionLocal
+from app.models import User
 
 # Load .env from the backend directory
 backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -12,12 +15,27 @@ load_dotenv(os.path.join(backend_dir, '.env'))
 class GroqAIService(AIServiceBase):
     """Groq-based AI service implementation"""
     
-    def __init__(self, model: str = "openai/gpt-oss-120b"):
+    def __init__(self, user_id: int = None, model: str = "openai/gpt-oss-120b"):
         self.model = model
-        self.api_key = os.getenv("GROQ_API_KEY")
+        self.user_id = user_id
+        self.api_key = self._get_api_key()
         if not self.api_key:
-            raise ValueError("GROQ_API_KEY not found in environment variables")
+            raise ValueError("No Groq API key configured. Please set up your API key in settings.")
         self.client = Groq(api_key=self.api_key)
+    
+    def _get_api_key(self) -> str:
+        """Get API key from user's encrypted key or fallback to env"""
+        if self.user_id:
+            db = SessionLocal()
+            try:
+                user = db.query(User).filter(User.id == self.user_id).first()
+                if user and user.encrypted_groq_key:
+                    return decrypt_key(user.encrypted_groq_key)
+            finally:
+                db.close()
+        
+        # Fallback to environment key (if any)
+        return os.getenv("GROQ_API_KEY")
     
     def analyze_email(
         self,
@@ -85,13 +103,14 @@ class GroqAIService(AIServiceBase):
         except Exception as e:
             print(f"Health check error: {e}")
             return False
+
     def _build_prompt(
-    self,
-    subject: str,
-    sender: str,
-    body: str,
-    date: Optional[str] = None
-) -> str:
+        self,
+        subject: str,
+        sender: str,
+        body: str,
+        date: Optional[str] = None
+    ) -> str:
         """Build the analysis prompt"""
         prompt = f"""You are analyzing emails from the Primary Gmail inbox to identify job application lifecycle events.
 
@@ -140,13 +159,11 @@ IMPORTANT:
 """
         return prompt
 
-
-
     def analyze_emails_batch(
-    self,
-    emails: List[Dict[str, str]],
-    batch_size: int = 5
-) -> List[EmailAnalysisResult]:
+        self,
+        emails: List[Dict[str, str]],
+        batch_size: int = 5
+    ) -> List[EmailAnalysisResult]:
         """
         Analyze multiple emails in batches to reduce API calls
         

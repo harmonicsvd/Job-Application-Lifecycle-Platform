@@ -7,7 +7,7 @@ import AddApplicationModal from './components/AddApplicationModal';
 import { useAuth } from './contexts/AuthContext';
 import Login from './pages/Login';
 import toast from 'react-hot-toast';
- 
+
 function App() {
   const { user, loading: authLoading } = useAuth();
 
@@ -23,6 +23,19 @@ function App() {
   });
   const [showAddModal, setShowAddModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Define fetchJobs BEFORE using it
+  const fetchJobs = async () => {
+    try {
+      setLoading(true);
+      const data = await jobsApi.getAllJobs();
+      setJobs(data);
+    } catch (error) {
+      console.error('Error fetching jobs:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Load saved config on mount
   useEffect(() => {
@@ -40,8 +53,10 @@ function App() {
     localStorage.setItem('syncConfig', JSON.stringify(syncConfig));
   }, [syncConfig]);
 
-
+  // Only fetch sync status when user is authenticated
   useEffect(() => {
+    if (!user) return;
+
     const fetchSyncStatus = async () => {
       try {
         const status = await jobsApi.getSyncStatus();
@@ -54,7 +69,7 @@ function App() {
     // Refresh sync status every 30 seconds
     const interval = setInterval(fetchSyncStatus, 30000);
     return () => clearInterval(interval);
-  }, []);
+  }, [user]);
 
   // Close modal on Escape key
   useEffect(() => {
@@ -77,61 +92,46 @@ function App() {
     return <Login />;
   }
 
-
-  const fetchJobs = async () => {
+  const handleSync = async () => {
     try {
-      setLoading(true);
-      const data = await jobsApi.getAllJobs();
-      setJobs(data);
+      setSyncing(true);
+
+      await jobsApi.syncGmail(syncConfig.daysBack, syncConfig.maxResults);
+      await fetchJobs();
+
+      toast.success('Sync completed successfully!', {
+        id: 'gmail-sync-success',
+        duration: 5000,
+      });
+
     } catch (error) {
-      console.error('Error fetching jobs:', error);
+      console.error('Sync failed:', error);
+
+      const errorType = error.response?.data?.detail?.error_type;
+
+      if (errorType === 'gmail_quota_exceeded') {
+        toast.error('Wait a few minutes and try again.', {
+          id: 'gmail-quota-exceeded',
+          duration: 10000,
+        });
+
+      } else if (errorType === 'groq_quota_exceeded') {
+        toast.error('Change your API key or wait for the quota to reset.', {
+          id: 'groq-quota-exceeded',
+          duration: 10000,
+        });
+
+      } else {
+        toast.error('Sync failed. Please try again.', {
+          id: 'gmail-sync-error',
+          duration: 10000,
+        });
+      }
+
     } finally {
-      setLoading(false);
+      setSyncing(false);
     }
   };
-
-
-const handleSync = async () => {
-  try {
-    setSyncing(true);
-
-    await jobsApi.syncGmail(syncConfig.daysBack, syncConfig.maxResults);
-    await fetchJobs();
-
-    toast.success('Sync completed successfully!', {
-      id: 'gmail-sync-success',
-      duration: 5000,
-    });
-
-  } catch (error) {
-    console.error('Sync failed:', error);
-
-    const errorType = error.response?.data?.detail?.error_type;
-
-    if (errorType === 'gmail_quota_exceeded') {
-      toast.error('Wait a few minutes and try again.', {
-        id: 'gmail-quota-exceeded',
-        duration: 10000,
-      });
-
-    } else if (errorType === 'groq_quota_exceeded') {
-      toast.error('Change your API key or wait for the quota to reset.', {
-        id: 'groq-quota-exceeded',
-        duration: 10000,
-      });
-
-    } else {
-      toast.error('Sync failed. Please try again.', {
-        id: 'gmail-sync-error',
-        duration: 10000,
-      });
-    }
-
-  } finally {
-    setSyncing(false);
-  }
-};
-
 
   const handleStatusChange = async (id, newStatus) => {
     try {
@@ -166,17 +166,19 @@ const handleSync = async () => {
       console.error('Error adding application:', error);
     }
   };
-    const filteredJobs = jobs.filter(job => {
+
+  const filteredJobs = jobs.filter(job => {
     const matchesStatus = filter === 'All' || job.status === filter;
     const matchesSearch = searchQuery === '' || 
       job.company.toLowerCase().includes(searchQuery.toLowerCase()) ||
       job.role.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesStatus && matchesSearch;
   });
+
   const statusOptions = ['Applied', 'Interviewing', 'Offer', 'Rejected', 'Withdrawn'];
   const filterOptions = ['All', 'Applied', 'Interviewing', 'Offer', 'Rejected', 'Withdrawn'];
 
-    return (
+  return (
     <div className="min-h-screen bg-background">
       <Navbar 
         showSettings={showSettings} 
@@ -184,7 +186,7 @@ const handleSync = async () => {
       />
       
       <div className="max-w-7xl mx-auto px-8 py-4">
-                  {/* Workspace Header */}
+        {/* Workspace Header */}
         <header className="mb-6 flex items-start justify-between gap-8">
           {/* Left Group */}
           <div className="flex-1">
@@ -229,7 +231,8 @@ const handleSync = async () => {
             </div>
           </div>
         </header>
-                {/* Statistics */}
+
+        {/* Statistics */}
         <div className="mb-2 grid grid-cols-5 gap-6 py-5 border-b border-border">
           <div>
             <p className="text-3xl font-extrabold font-display text-text">{jobs.length}</p>
@@ -252,92 +255,82 @@ const handleSync = async () => {
             <p className="text-xs font-medium text-text-light uppercase tracking-wider mt-1">Rejected</p>
           </div>
         </div>
-        
 
-              {/* Applications Section */}
-               
-<div className="mb-4">
+        {/* Applications Section */}
+        <div className="mb-4">
+          {/* Row 1: Applications Heading */}
+          <div className="mb-3">
+            <h2 className="text-2xl font-semibold font-display text-text">
+              Applications.
+            </h2>
+          </div>
 
-  {/* Row 1: Applications Heading */}
-  <div className="mb-3">
-    <h2 className="text-2xl font-semibold font-display text-text">
-      Applications.
-    </h2>
-  </div>
+          {/* Row 2: Filters + Search + Add Application */}
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-b border-border mb-4">
+            {/* Left: Status Filters */}
+            <div className="flex min-w-0 gap-6 overflow-x-auto">
+              {filterOptions.map((status) => (
+                <button
+                  key={status}
+                  onClick={() => setFilter(status)}
+                  className={`h-11 shrink-0 border-b-2 text-sm font-medium transition-colors
+                    focus-visible:outline-2 focus-visible:outline-accent
+                    ${
+                      filter === status
+                        ? 'text-text border-accent'
+                        : 'text-text-light border-transparent hover:text-text'
+                    }`}
+                >
+                  {status}
+                </button>
+              ))}
+            </div>
 
-  {/* Row 2: Filters + Search + Add Application */}
-  <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-b border-border mb-4">
+            {/* Right: Search + Add Application */}
+            <div className="flex items-center gap-2 pb-3 lg:pb-0">
+              {/* Search Input - No Underline */}
+              <div className="relative w-64 border-b border-transparent focus-within:border-accent transition-colors">
+                <div className="absolute left-2 top-1/2 -translate-y-1/2 text-text-light/60 pointer-events-none">
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.35-4.35" />
+                  </svg>
+                </div>
 
-    {/* Left: Status Filters */}
-    <div className="flex min-w-0 gap-6 overflow-x-auto">
-      {filterOptions.map((status) => (
-        <button
-          key={status}
-          onClick={() => setFilter(status)}
-          className={`h-11 shrink-0 border-b-2 text-sm font-medium transition-colors
-            focus-visible:outline-2 focus-visible:outline-accent
-            ${
-              filter === status
-                ? 'text-text border-accent'
-                : 'text-text-light border-transparent hover:text-text'
-            }`}
-        >
-          {status}
-        </button>
-      ))}
-    </div>
+                <input
+                  type="text"
+                  placeholder="Search company or role"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  aria-label="Search applications"
+                  className="search-input w-full pl-8 pr-2 py-2 bg-transparent border-0 rounded-none text-sm text-text placeholder:text-text-light/50 outline-none focus:outline-none focus:ring-0"
+                />
+              </div>
 
-    {/* Right: Search + Add Application */}
-    <div className="flex items-center gap-2 pb-3 lg:pb-0">
-
-      {/* Search Input - No Underline */}
-      <div className="relative w-64 border-b border-transparent focus-within:border-accent transition-colors">
-
-        <div className="absolute left-2 top-1/2 -translate-y-1/2 text-text-light/60 pointer-events-none">
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.35-4.35" />
-          </svg>
+              {/* Add Application Button */}
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="shrink-0 whitespace-nowrap px-4 py-2 bg-accent text-white text-sm font-medium rounded-md hover:bg-accent/90 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              >
+                +
+              </button>
+            </div>
+          </div>
         </div>
 
-        <input
-          type="text"
-          placeholder="Search company or role"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          aria-label="Search applications"
-          className="search-input w-full pl-8 pr-2 py-2 bg-transparent border-0 rounded-none text-sm text-text placeholder:text-text-light/50 outline-none focus:outline-none focus:ring-0"
-        />
-      </div>
-
-      {/* Add Application Button */}
-      <button
-        onClick={() => setShowAddModal(true)}
-        className="shrink-0 whitespace-nowrap px-4 py-2 bg-accent text-white text-sm font-medium rounded-md hover:bg-accent/90 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-      >
-        +
-      </button>
-
-    </div>
-  </div>
-</div>
-
-          
-          
         {loading ? (
           <div className="text-center py-12 text-text">Loading...</div>
         ) : (
           <div className="bg-surface rounded border border-border overflow-hidden">
-            
             <table className="min-w-full">
               <thead className="bg-gray-50">
                 <tr>
@@ -349,8 +342,7 @@ const handleSync = async () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {
-                filteredJobs.map((job) => (
+                {filteredJobs.map((job) => (
                   <tr key={job.id} className="hover:bg-gray-50">
                     <td className="px-6 py-3 whitespace-nowrap text-sm font-medium text-text">
                       {job.company}
@@ -358,7 +350,7 @@ const handleSync = async () => {
                     <td className="px-6 py-3 whitespace-nowrap text-sm text-text-light">
                       {job.role}
                     </td>
-                                        <td className="px-6 py-3 whitespace-nowrap text-sm">
+                    <td className="px-6 py-3 whitespace-nowrap text-sm">
                       <div className="relative inline-block w-32">
                         <select
                           value={job.status}
@@ -393,7 +385,6 @@ const handleSync = async () => {
                   </tr>
                 ))}
               </tbody>
-
             </table>
             {filteredJobs.length === 0 && (
               <div className="text-center py-12 text-text-light">
@@ -408,14 +399,14 @@ const handleSync = async () => {
           </div>
         )}
       </div>
-                <SettingsModal 
+      <SettingsModal 
         isOpen={showSettings} 
         onClose={() => setShowSettings(false)} 
         syncStatus={syncStatus}
         syncConfig={syncConfig}
         onSaveConfig={handleSaveConfig}
       />
-          <AddApplicationModal
+      <AddApplicationModal
         isOpen={showAddModal}
         onClose={() => setShowAddModal(false)}
         onAdd={handleAddApplication}

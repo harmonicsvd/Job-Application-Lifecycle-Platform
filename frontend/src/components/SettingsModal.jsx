@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { X } from 'lucide-react';
 import SettingsSidebar from './SettingsSidebar';
 import GmailSyncSettings from './GmailSyncSettings';
+import GroqKeySettings from './GroqKeySettings';
+import DataPrivacySettings from './DataPrivacySettings';
 
 function SettingsModal({ isOpen, onClose, syncStatus, syncConfig, onSaveConfig  }) {
   const [activeCategory, setActiveCategory] = useState('gmail-sync');
@@ -40,7 +42,7 @@ function SettingsModal({ isOpen, onClose, syncStatus, syncConfig, onSaveConfig  
             onCategoryChange={setActiveCategory}
           />
           
-        {/* Right Content */}
+          {/* Right Content */}
           <div className="flex-1 p-6 overflow-y-auto">
             {activeCategory === 'gmail-sync' && (
               <GmailSyncSettings 
@@ -48,6 +50,12 @@ function SettingsModal({ isOpen, onClose, syncStatus, syncConfig, onSaveConfig  
                 onSave={onSaveConfig}
                 syncStatus={syncStatus}
               />
+            )}
+            {activeCategory === 'groq-api' && (
+              <GroqKeySettings />
+            )}
+            {activeCategory === 'data-privacy' && (
+              <DataPrivacySettings />
             )}
           </div>
         </div>

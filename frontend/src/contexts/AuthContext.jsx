@@ -1,4 +1,3 @@
-
 import {
   createContext,
   useContext,
@@ -7,16 +6,57 @@ import {
   useCallback,
   useRef
 } from 'react';
+import axios from 'axios';
+import SetupModal from '../components/SetupModal'; 
 
 import { jobsApi } from '../api/jobs';
 
 const AuthContext = createContext(null);
 
+// Helper to get auth headers
+const getAuthHeaders = () => {
+  const token = localStorage.getItem('token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [showSetupModal, setShowSetupModal] = useState(false);
+  const [hasGroqKey, setHasGroqKey] = useState(false);
 
   const authRequest = useRef(0);
+
+  // Check if user has Groq API key configured
+  const checkGroqKey = useCallback(async () => {
+    try {
+      const response = await axios.get('/api/user/has-groq-key', {
+        headers: getAuthHeaders()
+      });
+      setHasGroqKey(response.data.has_key);
+      if (!response.data.has_key) {
+        setShowSetupModal(true);
+      }
+    } catch (error) {
+      console.error('Failed to check Groq key:', error);
+      // If we can't check the key (401, network error, etc.), assume no key and show setup modal
+      setHasGroqKey(false);
+      setShowSetupModal(true);
+    }
+  }, []);
+
+  // Save user's Groq API key
+  const saveGroqKey = useCallback(async (key) => {
+    try {
+      await axios.put('/api/user/groq-key', { groq_key: key }, {
+        headers: getAuthHeaders()
+      });
+      setHasGroqKey(true);
+      setShowSetupModal(false);
+    } catch (error) {
+      throw error;
+    }
+  }, []);
 
   // Check whether a previously authenticated session exists
   useEffect(() => {
@@ -34,6 +74,8 @@ export function AuthProvider({ children }) {
 
         if (requestId === authRequest.current) {
           setUser(userData);
+          // Check for Groq key after session restore
+          await checkGroqKey();
         }
       } catch (error) {
         if (requestId === authRequest.current) {
@@ -52,7 +94,7 @@ export function AuthProvider({ children }) {
     return () => {
       authRequest.current++;
     };
-  }, []);
+  }, [checkGroqKey]);
 
   // Authenticate a newly logged-in user
   const login = useCallback(async (token) => {
@@ -67,6 +109,8 @@ export function AuthProvider({ children }) {
 
       if (requestId === authRequest.current) {
         setUser(userData);
+        // Check for Groq key after login
+        await checkGroqKey();
       }
 
       return userData;
@@ -82,20 +126,29 @@ export function AuthProvider({ children }) {
         setLoading(false);
       }
     }
-  }, []);
+  }, [checkGroqKey]);
 
   const logout = useCallback(() => {
     authRequest.current++;
     localStorage.removeItem('token');
     setUser(null);
+    setHasGroqKey(false);
+    setShowSetupModal(false);
     setLoading(false);
   }, []);
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, logout }}
+      value={{ user, loading, login, logout, hasGroqKey, saveGroqKey }}
     >
       {children}
+      {showSetupModal && (
+        <SetupModal
+          isOpen={showSetupModal}
+          onClose={() => {}} // Can't close without saving
+          onSave={saveGroqKey}
+        />
+      )}
     </AuthContext.Provider>
   );
 }

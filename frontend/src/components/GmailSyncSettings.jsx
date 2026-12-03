@@ -1,7 +1,11 @@
-
 import { useState, useEffect } from 'react';
+import axios from 'axios';
+import toast from 'react-hot-toast';
+
 function GmailSyncSettings({ config, onSave, syncStatus }) {
   const [tempConfig, setTempConfig] = useState(config);
+  const [groqKey, setGroqKey] = useState('');
+  const [isUpdatingKey, setIsUpdatingKey] = useState(false);
 
   // Update temp config when config prop changes
   useEffect(() => {
@@ -14,6 +18,21 @@ function GmailSyncSettings({ config, onSave, syncStatus }) {
 
   const handleCancel = () => {
     setTempConfig(config);
+  };
+
+  const handleUpdateGroqKey = async () => {
+    if (!groqKey.trim()) return;
+    
+    setIsUpdatingKey(true);
+    try {
+      await axios.put('/api/user/groq-key', { groq_key: groqKey });
+      toast.success('Groq API key updated successfully');
+      setGroqKey('');
+    } catch (error) {
+      toast.error('Failed to update API key');
+    } finally {
+      setIsUpdatingKey(false);
+    }
   };
 
   return (
@@ -101,6 +120,8 @@ function GmailSyncSettings({ config, onSave, syncStatus }) {
           Cancel
         </button>
       </div>
+
+     
     </div>
   );
 }
