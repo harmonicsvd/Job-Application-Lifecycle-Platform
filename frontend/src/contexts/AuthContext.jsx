@@ -7,9 +7,11 @@ import {
   useRef
 } from 'react';
 import axios from 'axios';
-import SetupModal from '../components/SetupModal'; 
+import SetupModal from '../components/SetupModal';
 
 import { jobsApi } from '../api/jobs';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
 const AuthContext = createContext(null);
 
@@ -30,7 +32,7 @@ export function AuthProvider({ children }) {
   // Check if user has Groq API key configured
   const checkGroqKey = useCallback(async () => {
     try {
-      const response = await axios.get('/api/user/has-groq-key', {
+      const response = await axios.get(`${API_BASE_URL}/api/user/has-groq-key`, {
         headers: getAuthHeaders()
       });
       setHasGroqKey(response.data.has_key);
@@ -43,12 +45,12 @@ export function AuthProvider({ children }) {
       setHasGroqKey(false);
       setShowSetupModal(true);
     }
-  }, []);
+  }, [API_BASE_URL]);
 
   // Save user's Groq API key
   const saveGroqKey = useCallback(async (key) => {
     try {
-      await axios.put('/api/user/groq-key', { groq_key: key }, {
+      await axios.put(`${API_BASE_URL}/api/user/groq-key`, { groq_key: key }, {
         headers: getAuthHeaders()
       });
       setHasGroqKey(true);
@@ -56,7 +58,7 @@ export function AuthProvider({ children }) {
     } catch (error) {
       throw error;
     }
-  }, []);
+  }, [API_BASE_URL]);
 
   // Check whether a previously authenticated session exists
   useEffect(() => {
