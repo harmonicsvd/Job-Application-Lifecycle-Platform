@@ -92,10 +92,9 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
         
         # Create JWT
         access_token = create_access_token(data={"sub": user.email})
-        
+
         # Redirect to frontend with token
-       # Redirect to frontend with token
-        frontend_url = "http://localhost:5173/?token=" + access_token
+        frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173") + "/?token=" + access_token
         return RedirectResponse(url=frontend_url)
         
     except Exception as error:
