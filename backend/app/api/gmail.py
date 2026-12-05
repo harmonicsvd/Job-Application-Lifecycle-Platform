@@ -175,7 +175,7 @@ def sync_gmail_emails(
         return saved_applications
         
     except Exception as e:
-        db.rollback()
+        
         error_str = str(e)
         # Detect quota errors (both Gmail and Groq)
         if "Quota exceeded" in error_str or "rateLimitExceeded" in error_str or "Rate limit reached" in error_str:
@@ -191,12 +191,24 @@ def sync_gmail_emails(
                     }
                 )
             elif "groq" in error_str.lower():
+                # Detect if it's TPM (tokens per minute) or TPD (tokens per day)
+                if "tokens per minute" in error_str or "TPM" in error_str:
+                    error_subtype = "tpm"
+                    message = "Groq rate limit (TPM) reached. Wait a moment and try again."
+                elif "tokens per day" in error_str or "TPD" in error_str:
+                    error_subtype = "tpd"
+                    message = "Groq quota (TPD) exceeded. Wait for quota reset or change API key."
+                else:
+                    error_subtype = "unknown"
+                    message = "Groq quota exceeded. Some emails were processed."
+                
                 # Return partial results with error
                 raise HTTPException(
                     status_code=429,
                     detail={
                         "error_type": "groq_quota_exceeded",
-                        "message": "Groq AI quota exceeded. Some emails were processed.",
+                        "error_subtype": error_subtype,
+                        "message": message,
                         "saved_count": len(saved_applications),
                         "applications": saved_applications
                     }

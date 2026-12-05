@@ -2,9 +2,9 @@ function SettingsSidebar({ activeCategory, onCategoryChange }) {
   const categories = [
     { id: 'gmail-sync', label: 'Gmail & Sync', enabled: true },
     { id: 'groq-api', label: 'Groq API Key', enabled: true },
-    { id: 'profile', label: 'Profile', enabled: false },
-    { id: 'appearance', label: 'Appearance', enabled: false },
-    { id: 'notifications', label: 'Notifications', enabled: false },
+    { id: 'profile', label: 'Profile', enabled: true },
+    //{ id: 'appearance', label: 'Appearance', enabled: false },
+    //{ id: 'notifications', label: 'Notifications', enabled: false },
     { id: 'data-privacy', label: 'Data & Privacy', enabled: true },
   ];
 

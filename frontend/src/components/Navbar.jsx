@@ -9,7 +9,7 @@ function Navbar({ showSettings, onToggleSettings }) {
       <div className="px-6 md:px-12 h-full flex items-center justify-between">
         {/* Brand */}
         <span className="text-2xl font-extrabold font-display text-white tracking-tight">
-          sniff<span className="text-sage">.</span>
+          sniff<span className="text-sage"></span>
         </span>
         
         {/* Right side */}

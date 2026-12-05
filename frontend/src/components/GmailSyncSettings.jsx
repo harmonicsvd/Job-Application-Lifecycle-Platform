@@ -6,6 +6,7 @@ function GmailSyncSettings({ config, onSave, syncStatus }) {
   const [tempConfig, setTempConfig] = useState(config);
   const [groqKey, setGroqKey] = useState('');
   const [isUpdatingKey, setIsUpdatingKey] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   // Update temp config when config prop changes
   useEffect(() => {
@@ -14,10 +15,8 @@ function GmailSyncSettings({ config, onSave, syncStatus }) {
 
   const handleSave = () => {
     onSave(tempConfig);
-  };
-
-  const handleCancel = () => {
-    setTempConfig(config);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000); // Reset after 2 seconds
   };
 
   const handleUpdateGroqKey = async () => {
@@ -106,18 +105,16 @@ function GmailSyncSettings({ config, onSave, syncStatus }) {
       )}
 
       {/* Action Buttons */}
-      <div className="flex gap-3 pt-4 border-t border-border">
+      <div className="pt-4 border-t border-border">
         <button
           onClick={handleSave}
-          className="px-4 py-2 bg-accent text-white text-sm font-medium rounded hover:bg-accent/90 hover:scale-105 active:scale-95 transition-all"
+          className={`px-4 py-2 text-white text-sm font-medium rounded hover:scale-105 active:scale-95 transition-all ${
+            saved
+              ? 'bg-green-600 hover:bg-green-700'
+              : 'bg-accent hover:bg-accent/90'
+          }`}
         >
-          Save Changes
-        </button>
-        <button
-          onClick={handleCancel}
-          className="px-4 py-2 border border-border text-text text-sm font-medium rounded hover:bg-gray-100 hover:scale-105 active:scale-95 transition-all"
-        >
-          Cancel
+          {saved ? 'Saved' : 'Save Changes'}
         </button>
       </div>
 

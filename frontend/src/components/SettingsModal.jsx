@@ -4,8 +4,9 @@ import SettingsSidebar from './SettingsSidebar';
 import GmailSyncSettings from './GmailSyncSettings';
 import GroqKeySettings from './GroqKeySettings';
 import DataPrivacySettings from './DataPrivacySettings';
+import ProfileSettings from './ProfileSettings';
 
-function SettingsModal({ isOpen, onClose, syncStatus, syncConfig, onSaveConfig  }) {
+function SettingsModal({ isOpen, onClose, syncStatus, syncConfig, onSaveConfig, user  }) {
   const [activeCategory, setActiveCategory] = useState('gmail-sync');
 
   if (!isOpen) return null;
@@ -57,6 +58,9 @@ function SettingsModal({ isOpen, onClose, syncStatus, syncConfig, onSaveConfig  
             {activeCategory === 'data-privacy' && (
               <DataPrivacySettings />
             )}
+            {activeCategory === 'profile' && (
+  <ProfileSettings user={user} />
+)}
           </div>
         </div>
       </div>

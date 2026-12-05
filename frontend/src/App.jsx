@@ -14,6 +14,8 @@ function App() {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [syncCompleted, setSyncCompleted] = useState(false);
+  const [settingsChanged, setSettingsChanged] = useState(false);
   const [syncStatus, setSyncStatus] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
   const [filter, setFilter] = useState('All');
@@ -129,36 +131,93 @@ function App() {
   const handleSync = async () => {
     try {
       setSyncing(true);
+      const wasSettingsChanged = settingsChanged;
+      setSyncCompleted(false);
 
       await jobsApi.syncGmail(syncConfig.daysBack, syncConfig.maxResults);
       await fetchJobs();
+
+      // Only show "Saved" if settings were changed before this sync AND sync succeeded
+      if (wasSettingsChanged) {
+        setSyncCompleted(true);
+        setSettingsChanged(false); // Reset after showing
+      }
 
       toast.success('Sync completed successfully!', {
         id: 'gmail-sync-success',
         duration: 5000,
       });
 
-    } catch (error) {
+    } 
+    catch (error) {
       console.error('Sync failed:', error);
 
-      const errorType = error.response?.data?.detail?.error_type;
+      const errorType = error.response?.data?.error_type;
+      const savedApplications = error.response?.data?.applications || [];
+      const savedCount = error.response?.data?.saved_count || 0;
+
+      // If we got partial results, update the jobs list
+      if (savedApplications.length > 0) {
+        await fetchJobs();
+      }
 
       if (errorType === 'gmail_quota_exceeded') {
-        toast.error('Wait a few minutes and try again.', {
-          id: 'gmail-quota-exceeded',
-          duration: 10000,
-        });
+        if (savedCount > 0) {
+          toast.success(`Processed ${savedCount} emails before hitting quota. Wait a few minutes and try again.`, {
+            id: 'gmail-quota-exceeded',
+            duration: 10000,
+          });
+        } else {
+          toast.error('Gmail quota exceeded. Wait a few minutes and try again.', {
+            id: 'gmail-quota-exceeded',
+            duration: 10000,
+          });
+        }
 
       } else if (errorType === 'groq_quota_exceeded') {
-        toast.error('Change your API key or wait for the quota to reset.', {
-          id: 'groq-quota-exceeded',
-          duration: 10000,
-        });
+        const errorSubtype = error.response?.data?.error_subtype;
+        
+        if (savedCount > 0) {
+          if (errorSubtype === 'tpm') {
+            toast.success(`Processed ${savedCount} emails. Rate limit reached. Wait a moment and try again.`, {
+              id: 'groq-quota-exceeded',
+              duration: 10000,
+            });
+          } else if (errorSubtype === 'tpd') {
+            toast.success(`Processed ${savedCount} emails. Daily quota exceeded. Wait for reset or change API key.`, {
+              id: 'groq-quota-exceeded',
+              duration: Infinity,
+            });
+          } else {
+            toast.success(`Processed ${savedCount} emails before hitting quota. Change your API key or wait for the quota to reset.`, {
+              id: 'groq-quota-exceeded',
+              duration: 10000,
+            });
+          }
+        } else {
+          if (errorSubtype === 'tpm') {
+            toast.error('Rate limit reached. Wait a moment and try again.', {
+              id: 'groq-quota-exceeded',
+              duration: 10000,
+            });
+          } else if (errorSubtype === 'tpd') {
+            toast.error('Daily quota exceeded. Wait for reset or change API key.', {
+              id: 'groq-quota-exceeded',
+              duration: Infinity,
+            });
+          } else {
+            toast.error('Groq quota exceeded. Change your API key or wait for the quota to reset.', {
+              id: 'groq-quota-exceeded',
+              duration: 10000,
+            });
+          }
+        }
 
       } else {
         toast.error('Sync failed. Please try again.', {
           id: 'gmail-sync-error',
-          duration: 10000,
+          duration: Infinity,
+          icon: null,
         });
       }
 
@@ -178,6 +237,7 @@ function App() {
 
   const handleSaveConfig = (newConfig) => {
     setSyncConfig(newConfig);
+    setSettingsChanged(true); // Mark that settings were changed
     // localStorage will update automatically via useEffect
   };
 
@@ -247,11 +307,13 @@ function App() {
               className={`inline-flex items-center gap-2 px-5 py-2.5 text-white text-sm font-medium rounded transition-all ${
                 syncing
                   ? 'bg-accent/70 cursor-not-allowed'
+                  : syncCompleted
+                  ? 'bg-green-600 hover:bg-green-700'
                   : 'bg-accent hover:bg-accent/90 hover:scale-105 active:scale-95'
               }`}
             >
               <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
-              {syncing ? 'Syncing...' : 'Sync Gmail'}
+              {syncing ? 'Syncing...' : syncCompleted ? 'Saved' : 'Sync Gmail'}
             </button>
             
             {/* Scheduler Status - Single Line */}
@@ -481,12 +543,13 @@ function App() {
         )}
       </div>
       <SettingsModal 
-        isOpen={showSettings} 
-        onClose={() => setShowSettings(false)} 
-        syncStatus={syncStatus}
-        syncConfig={syncConfig}
-        onSaveConfig={handleSaveConfig}
-      />
+  isOpen={showSettings} 
+  onClose={() => setShowSettings(false)} 
+  syncStatus={syncStatus}
+  syncConfig={syncConfig}
+  onSaveConfig={handleSaveConfig}
+  user={user}
+/>
       <AddApplicationModal
         isOpen={showAddModal}
         onClose={() => setShowAddModal(false)}
