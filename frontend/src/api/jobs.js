@@ -11,7 +11,7 @@ const getAuthHeaders = () => {
 export const jobsApi = {
   // Get all job applications
   getAllJobs: async () => {
-    const response = await axios.get(`${API_BASE_URL}/api/jobs`, {
+    const response = await axios.get(`${API_BASE_URL}/api/jobs/`, {
       headers: getAuthHeaders()
     });
     return response.data;
