@@ -22,9 +22,11 @@ app = FastAPI(title="Job Application Tracker")
 # Add SessionMiddleware for OAuth
 app.add_middleware(SessionMiddleware, secret_key=os.getenv("SECRET_KEY"))
 
+# CORS configuration - allow multiple origins from environment variable
+frontend_origins = os.getenv("FRONTEND_URL", "http://localhost:5173").split(",")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],  # Vite dev server
+    allow_origins=frontend_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
