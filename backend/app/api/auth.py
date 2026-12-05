@@ -90,8 +90,12 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
             gmail_token.expires_at = datetime.now(timezone.utc) + timedelta(seconds=token.get('expires_in', 3600))
             db.commit()
         
-        # Create JWT
-        access_token = create_access_token(data={"sub": user.email})
+        # Create JWT with 24 hour expiration
+        from app.auth import ACCESS_TOKEN_EXPIRE_MINUTES
+        access_token = create_access_token(
+            data={"sub": user.email},
+            expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+        )
 
         # Redirect to frontend with token
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173") + "/?token=" + access_token
