@@ -16,11 +16,7 @@ export default function AuthPanel() {
 
   return (
     <div id="auth" className="w-full max-w-md rounded-3xl border border-[#DDE2DA] bg-white p-8 shadow-xl sm:p-10">
-      <Wordmark className="text-3xl mb-6" />
-      <h2 className="font-heading text-3xl font-extrabold leading-tight text-[#17231F] sm:text-4xl">
-        Your job search, organized.
-      </h2>
-      <p className="mt-2 text-[#5A6B64]">Let SNIFF take care of the tracking.</p>
+      <Wordmark className="text-3xl mb-8" />
 
       <div className="mt-8 grid grid-cols-2 rounded-full bg-[#E8E8E3] p-1 text-sm font-medium">
         {(["login", "signup"] as const).map((t) => (
