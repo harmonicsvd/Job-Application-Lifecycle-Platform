@@ -63,6 +63,17 @@ export function AuthProvider({ children }) {
   // Check whether a previously authenticated session exists
   useEffect(() => {
     const requestId = ++authRequest.current;
+
+    // Check for OAuth callback token in URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const urlToken = urlParams.get('token');
+
+    if (urlToken) {
+      // Store the token and remove it from URL
+      localStorage.setItem('token', urlToken);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
     const token = localStorage.getItem('token');
 
     if (!token) {

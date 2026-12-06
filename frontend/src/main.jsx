@@ -3,7 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import './index.css';
-import App from './App.jsx';
+import App from './App.tsx';
 import { AuthProvider } from './contexts/AuthContext';
 import { Toaster, ToastBar, toast } from 'react-hot-toast';
 import { AlertCircle, CheckCircle2, X } from 'lucide-react';

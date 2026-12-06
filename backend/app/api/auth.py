@@ -30,7 +30,7 @@ async def google_login(request: Request):
         request,
         redirect_uri,
         access_type='offline',  # Force refresh token
-        prompt='consent'  # Force consent screen
+        prompt='select_account'  # Allow account selection, auto-login if already authorized
     )
 
 @router.get("/google/callback")

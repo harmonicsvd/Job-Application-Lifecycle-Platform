@@ -5,7 +5,7 @@ import Navbar from './components/Navbar';
 import SettingsModal from './components/SettingsModal';
 import AddApplicationModal from './components/AddApplicationModal';
 import { useAuth } from './contexts/AuthContext';
-import Login from './pages/Login';
+import StoryScene from './components/StoryScene';
 import toast from 'react-hot-toast';
 
 function App() {
@@ -125,7 +125,7 @@ function App() {
 
   // Redirect to login if not authenticated
   if (!user) {
-    return <Login />;
+    return <StoryScene />;
   }
 
   const handleSync = async () => {
@@ -285,13 +285,13 @@ function App() {
       
       <div className="max-w-7xl mx-auto px-8 py-4">
         {/* Workspace Header */}
-        <header className="mb-6 flex items-start justify-between gap-8">
+        <header className="mb-2 flex items-start justify-between gap-8">
           {/* Left Group */}
           <div className="flex-1">
-            <p className="text-xs font-medium text-text-light uppercase tracking-widest mb-4">
+            <p className="text-xs font-medium text-text-light uppercase tracking-widest mb-1">
               OVERVIEW / 2026
             </p>
-            <h1 className="text-5xl font-extrabold font-display text-text mb-3 tracking-tight -ml-1.5">
+            <h1 className="text-5xl font-extrabold font-display text-text mb-1 tracking-tight -ml-1.5">
               Your Workspace<span className="text-accent">.</span>
             </h1>
             <p className="text-lg text-text-light">
