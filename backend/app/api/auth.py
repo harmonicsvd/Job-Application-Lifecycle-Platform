@@ -98,7 +98,7 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
         )
 
         # Redirect to frontend with token
-        frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173") + "/?token=" + access_token
+        frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip('/') + "/?token=" + access_token
         return RedirectResponse(url=frontend_url)
         
     except Exception as error:

@@ -71,7 +71,13 @@ export function AuthProvider({ children }) {
     if (urlToken) {
       // Store the token and remove it from URL
       localStorage.setItem('token', urlToken);
-      window.history.replaceState({}, document.title, window.location.pathname);
+      try {
+        const cleanUrl = window.location.pathname + window.location.search.replace(/[?&]token=[^&]+/, '').replace(/^&/, '?');
+        window.history.replaceState({}, document.title, cleanUrl || window.location.pathname);
+      } catch (e) {
+        // Fallback: just reload without token if replaceState fails
+        window.location.href = window.location.pathname;
+      }
     }
 
     const token = localStorage.getItem('token');
