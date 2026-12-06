@@ -6,10 +6,14 @@ import SettingsModal from './components/SettingsModal';
 import AddApplicationModal from './components/AddApplicationModal';
 import { useAuth } from './contexts/AuthContext';
 import StoryScene from './components/StoryScene';
+import PrivacyPolicy from './components/PrivacyPolicy';
 import toast from 'react-hot-toast';
+import { Routes, Route, useLocation } from 'react-router-dom';
 
 function App() {
   const { user, loading: authLoading } = useAuth();
+  const location = useLocation();
+  const isPrivacyPage = location.pathname === '/privacy';
 
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -121,6 +125,11 @@ function App() {
   // Show loading state while checking auth
   if (authLoading) {
     return <div className="min-h-screen bg-background flex items-center justify-center">Loading...</div>;
+  }
+
+  // Privacy policy page (public, no auth required)
+  if (isPrivacyPage) {
+    return <PrivacyPolicy />;
   }
 
   // Redirect to login if not authenticated
@@ -277,11 +286,14 @@ function App() {
   const filterOptions = ['All', 'Applied', 'Interviewing', 'Offer', 'Rejected', 'Withdrawn'];
 
   return (
-    <div className="min-h-screen bg-background">
-      <Navbar 
-        showSettings={showSettings} 
-        onToggleSettings={() => setShowSettings(!showSettings)} 
-      />
+    <Routes>
+      <Route path="/privacy" element={<PrivacyPolicy />} />
+      <Route path="*" element={
+        <div className="min-h-screen bg-background">
+          <Navbar
+            showSettings={showSettings}
+            onToggleSettings={() => setShowSettings(!showSettings)}
+          />
       
       <div className="max-w-7xl mx-auto px-8 py-4">
         {/* Workspace Header */}
@@ -556,6 +568,8 @@ function App() {
         onAdd={handleAddApplication}
       />
     </div>
+      } />
+    </Routes>
   );
 }
 
