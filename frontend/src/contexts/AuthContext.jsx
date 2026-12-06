@@ -69,7 +69,6 @@ export function AuthProvider({ children }) {
     const urlToken = urlParams.get('token');
 
     if (urlToken) {
-      console.log('Token found in URL, storing in localStorage');
       // Store the token and remove it from URL
       localStorage.setItem('token', urlToken);
       try {
@@ -82,7 +81,6 @@ export function AuthProvider({ children }) {
     }
 
     const token = localStorage.getItem('token');
-    console.log('Token from localStorage:', token ? 'exists' : 'not found');
 
     if (!token) {
       setLoading(false);
@@ -91,9 +89,7 @@ export function AuthProvider({ children }) {
 
     const restoreSession = async () => {
       try {
-        console.log('Attempting to restore session...');
         const userData = await jobsApi.getMe();
-        console.log('Session restored successfully:', userData);
 
         if (requestId === authRequest.current) {
           setUser(userData);
@@ -101,7 +97,6 @@ export function AuthProvider({ children }) {
           await checkGroqKey();
         }
       } catch (error) {
-        console.error('Failed to restore session:', error);
         if (requestId === authRequest.current) {
           localStorage.removeItem('token');
           setUser(null);
