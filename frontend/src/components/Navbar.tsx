@@ -11,40 +11,38 @@ function Navbar({ onToggleSettings }: NavbarProps) {
   const { user, logout } = useAuth();
 
   return (
-    <nav className="h-[72px] bg-[#17231F]">
-      <div className="px-6 md:px-12 h-full flex items-center justify-between">
-        {/* Brand */}
-        <Wordmark className="text-2xl" color="white" />
+    <nav className="absolute top-4 left-6 right-6 md:left-8 md:right-8 lg:left-12 lg:right-12 h-[68px] bg-[#F5F5F0]/90 backdrop-blur-sm rounded-full border border-[#DDE2DA]/50 shadow-sm flex items-center justify-between px-6 z-50">
+      {/* Brand */}
+      <Wordmark className="text-2xl" color="forest" />
 
-        {/* Right side */}
-        <div className="flex items-center gap-4">
-          {/* User info */}
-          {user && (
-            <span className="text-sm text-gray-300">
-              {user.name || user.email}
-            </span>
-          )}
+      {/* Right side */}
+      <div className="flex items-center gap-4">
+        {/* User info */}
+        {user && (
+          <span className="text-sm text-[#17231F] hidden sm:block">
+            {user.name || user.email}
+          </span>
+        )}
 
-          {/* Logout */}
-          {user && (
-            <button
-              onClick={logout}
-              className="inline-flex items-center gap-2 text-sm text-gray-300 hover:text-sage transition-colors"
-              title="Logout"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          )}
-
-          {/* Settings */}
+        {/* Logout */}
+        {user && (
           <button
-            onClick={onToggleSettings}
-            className="inline-flex items-center gap-2 text-sm text-gray-300 hover:text-sage transition-colors"
+            onClick={logout}
+            className="inline-flex items-center gap-2 text-sm text-[#17231F] hover:text-[#226B54] transition-colors"
+            title="Logout"
           >
-            <Settings className="w-4 h-4" />
-            Settings
+            <LogOut className="w-4 h-4" />
           </button>
-        </div>
+        )}
+
+        {/* Settings */}
+        <button
+          onClick={onToggleSettings}
+          className="inline-flex items-center gap-2 text-sm text-[#17231F] hover:text-[#226B54] transition-colors"
+        >
+          <Settings className="w-4 h-4" />
+          <span className="hidden sm:inline">Settings</span>
+        </button>
       </div>
     </nav>
   );

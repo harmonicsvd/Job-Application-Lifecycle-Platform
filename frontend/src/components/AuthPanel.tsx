@@ -16,7 +16,7 @@ export default function AuthPanel() {
   return (
     <div id="auth" className="w-full rounded-3xl border border-[#DDE2DA] bg-white p-10 shadow-xl">
       <p className="text-base text-[#5A6B64] mb-8 leading-relaxed text-center">
-        Let <span className="font-extrabold font-display lowercase tracking-tight text-[#226B54]">sniff<span className="text-[#6B8E7B]">.</span></span> handle the tracking.
+        Let <span className="font-extrabold font-display lowercase tracking-tight text-[#17231F]">sniff<span className="text-[#6B8E7B]">.</span></span> handle the tracking.
       </p>
 
       <div className="mb-8 grid grid-cols-2 rounded-full bg-[#E8E8E3] p-1.5 text-sm font-medium">
