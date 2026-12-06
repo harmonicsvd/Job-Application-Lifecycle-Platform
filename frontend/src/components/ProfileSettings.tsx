@@ -1,4 +1,17 @@
-function ProfileSettings({ user }) {
+interface User {
+  id: number;
+  email: string;
+  name?: string;
+  picture?: string;
+  created_at?: string;
+  [key: string]: any;
+}
+
+interface ProfileSettingsProps {
+  user: User | null;
+}
+
+function ProfileSettings({ user }: ProfileSettingsProps) {
   if (!user) return null;
 
   return (

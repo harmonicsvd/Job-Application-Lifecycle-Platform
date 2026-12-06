@@ -2,7 +2,12 @@ import { Settings, LogOut } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import Wordmark from './Wordmark';
 
-function Navbar({ showSettings, onToggleSettings }) {
+interface NavbarProps {
+  showSettings: boolean;
+  onToggleSettings: () => void;
+}
+
+function Navbar({ onToggleSettings }: NavbarProps) {
   const { user, logout } = useAuth();
 
   return (

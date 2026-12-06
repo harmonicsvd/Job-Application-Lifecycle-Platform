@@ -1,13 +1,19 @@
 import { useState } from 'react';
 import { X, Key } from 'lucide-react';
 
-export default function SetupModal({ isOpen, onClose, onSave }) {
+interface SetupModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSave: (key: string) => Promise<void>;
+}
+
+export default function SetupModal({ isOpen, onClose, onSave }: SetupModalProps) {
   const [groqKey, setGroqKey] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   const handleSave = async () => {
     if (!groqKey.trim()) return;
-    
+
     setIsSaving(true);
     try {
       await onSave(groqKey);
@@ -37,20 +43,20 @@ export default function SetupModal({ isOpen, onClose, onSave }) {
             <X className="w-5 h-5" />
           </button>
         </div>
-        
+
         <p className="text-gray-600 mb-4">
-          To use this platform, you need to provide your Groq API key. 
+          To use this platform, you need to provide your Groq API key.
           Get your free API key from{' '}
-          <a 
-            href="https://console.groq.com/keys" 
-            target="_blank" 
+          <a
+            href="https://console.groq.com/keys"
+            target="_blank"
             rel="noopener noreferrer"
             className="text-blue-600 hover:underline"
           >
             Groq Console
           </a>
         </p>
-        
+
         <div className="mb-4">
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Groq API Key
@@ -63,7 +69,7 @@ export default function SetupModal({ isOpen, onClose, onSave }) {
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
-        
+
         <button
           onClick={handleSave}
           disabled={isSaving || !groqKey.trim()}

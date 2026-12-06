@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { jobsApi } from './api/jobs';
-import { RefreshCw, Settings, Trash2, ChevronDown } from 'lucide-react';
+import { RefreshCw, Trash2, ChevronDown } from 'lucide-react';
 import Navbar from './components/Navbar';
 import SettingsModal from './components/SettingsModal';
 import AddApplicationModal from './components/AddApplicationModal';

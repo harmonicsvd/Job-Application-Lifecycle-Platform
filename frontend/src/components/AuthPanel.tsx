@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useAuth } from '../contexts/AuthContext';
-import Wordmark from './Wordmark';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
@@ -8,22 +7,24 @@ type Tab = "login" | "signup";
 
 export default function AuthPanel() {
   const [tab, setTab] = useState<Tab>("login");
-  const { login } = useAuth();
+  const { login: _login } = useAuth();
 
   const handleGoogleAuth = () => {
     window.location.href = `${API_BASE_URL}/api/auth/google`;
   };
 
   return (
-    <div id="auth" className="w-full max-w-md rounded-3xl border border-[#DDE2DA] bg-white p-8 shadow-xl sm:p-10">
-      <Wordmark className="text-3xl mb-8" />
+    <div id="auth" className="w-full rounded-3xl border border-[#DDE2DA] bg-white p-10 shadow-xl">
+      <p className="text-base text-[#5A6B64] mb-8 leading-relaxed text-center">
+        Let <span className="font-extrabold font-display lowercase tracking-tight text-[#226B54]">sniff<span className="text-[#6B8E7B]">.</span></span> handle the tracking.
+      </p>
 
-      <div className="mt-8 grid grid-cols-2 rounded-full bg-[#E8E8E3] p-1 text-sm font-medium">
+      <div className="mb-8 grid grid-cols-2 rounded-full bg-[#E8E8E3] p-1.5 text-sm font-medium">
         {(["login", "signup"] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`rounded-full py-2 transition-colors ${
+            className={`rounded-full py-2.5 transition-colors ${
               tab === t
                 ? "bg-white text-[#17231F] shadow-sm"
                 : "text-[#5A6B64] hover:text-[#17231F]"
@@ -36,7 +37,7 @@ export default function AuthPanel() {
 
       <button
         onClick={handleGoogleAuth}
-        className="mt-5 flex w-full items-center justify-center gap-3 rounded-full border border-[#DDE2DA] bg-white px-5 py-3 font-medium text-[#17231F] transition-colors hover:border-[#226B54]"
+        className="mb-6 flex w-full items-center justify-center gap-3 rounded-full border border-[#DDE2DA] bg-white px-6 py-3.5 font-medium text-[#17231F] transition-colors hover:border-[#226B54]"
       >
         <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
           <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
@@ -46,7 +47,7 @@ export default function AuthPanel() {
         </svg>
         {tab === "login" ? "Continue with Google" : "Sign up with Google"}
       </button>
-      <p className="mt-3 text-center text-xs text-[#5A6B64]">
+      <p className="text-center text-xs text-[#5A6B64]">
         Google is the only sign-in method.
       </p>
     </div>

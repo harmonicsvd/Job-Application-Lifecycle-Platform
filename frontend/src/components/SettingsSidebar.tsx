@@ -1,4 +1,9 @@
-function SettingsSidebar({ activeCategory, onCategoryChange }) {
+interface SettingsSidebarProps {
+  activeCategory: string;
+  onCategoryChange: (category: string) => void;
+}
+
+function SettingsSidebar({ activeCategory, onCategoryChange }: SettingsSidebarProps) {
   const categories = [
     { id: 'gmail-sync', label: 'Gmail & Sync', enabled: true },
     { id: 'groq-api', label: 'Groq API Key', enabled: true },

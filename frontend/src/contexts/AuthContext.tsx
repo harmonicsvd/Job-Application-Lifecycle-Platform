@@ -4,7 +4,8 @@ import {
   useState,
   useEffect,
   useCallback,
-  useRef
+  useRef,
+  ReactNode
 } from 'react';
 import axios from 'axios';
 import SetupModal from '../components/SetupModal';
@@ -13,7 +14,23 @@ import { jobsApi } from '../api/jobs';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
-const AuthContext = createContext(null);
+interface User {
+  id: number;
+  email: string;
+  name?: string;
+  [key: string]: any;
+}
+
+interface AuthContextType {
+  user: User | null;
+  loading: boolean;
+  login: (token: string) => Promise<User>;
+  logout: () => void;
+  hasGroqKey: boolean;
+  saveGroqKey: (key: string) => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType | null>(null);
 
 // Helper to get auth headers
 const getAuthHeaders = () => {
@@ -21,8 +38,12 @@ const getAuthHeaders = () => {
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
-export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
+interface AuthProviderProps {
+  children: ReactNode;
+}
+
+export function AuthProvider({ children }: AuthProviderProps) {
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [showSetupModal, setShowSetupModal] = useState(false);
   const [hasGroqKey, setHasGroqKey] = useState(false);
@@ -32,7 +53,7 @@ export function AuthProvider({ children }) {
   // Check if user has Groq API key configured
   const checkGroqKey = useCallback(async () => {
     try {
-      const response = await axios.get(`${API_BASE_URL}/api/user/has-groq-key`, {
+      const response = await axios.get<{ has_key: boolean }>(`${API_BASE_URL}/api/user/has-groq-key`, {
         headers: getAuthHeaders()
       });
       setHasGroqKey(response.data.has_key);
@@ -45,10 +66,10 @@ export function AuthProvider({ children }) {
       setHasGroqKey(false);
       setShowSetupModal(true);
     }
-  }, [API_BASE_URL]);
+  }, []);
 
   // Save user's Groq API key
-  const saveGroqKey = useCallback(async (key) => {
+  const saveGroqKey = useCallback(async (key: string) => {
     try {
       await axios.put(`${API_BASE_URL}/api/user/groq-key`, { groq_key: key }, {
         headers: getAuthHeaders()
@@ -58,7 +79,7 @@ export function AuthProvider({ children }) {
     } catch (error) {
       throw error;
     }
-  }, [API_BASE_URL]);
+  }, []);
 
   // Check whether a previously authenticated session exists
   useEffect(() => {
@@ -113,10 +134,10 @@ export function AuthProvider({ children }) {
     return () => {
       authRequest.current++;
     };
-  }, []);
+  }, [checkGroqKey]);
 
   // Authenticate a newly logged-in user
-  const login = useCallback(async (token) => {
+  const login = useCallback(async (token: string): Promise<User> => {
     const requestId = ++authRequest.current;
 
     setLoading(true);
@@ -172,6 +193,10 @@ export function AuthProvider({ children }) {
   );
 }
 
-export function useAuth() {
-  return useContext(AuthContext);
+export function useAuth(): AuthContextType {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
 }

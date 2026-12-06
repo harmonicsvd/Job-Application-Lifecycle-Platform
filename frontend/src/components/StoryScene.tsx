@@ -31,7 +31,7 @@ function buildTimeline(tl: gsap.core.Timeline, includeOutro: boolean) {
   gsap.set([".scene-hl-1", ".scene-hl-2", ".scene-hl-3"], { scaleX: 0, transformOrigin: "left center" });
   gsap.set(".cap", { autoAlpha: 0, y: 12 });
   gsap.set(".cap-0", { autoAlpha: 1, y: 0 });
-  gsap.set(".auth-layer", { autoAlpha: 0, y: 30 });
+  gsap.set(".auth-panel-wrapper", { autoAlpha: 0 });
 
   // Moment 1 (0-20%) — Desk setup visible, cursor to Apply, submit
   tl.to(".scene-cursor", { x: 860, y: 488, duration: 1.4, ease: "power2.inOut" }, 0.2)
@@ -91,8 +91,9 @@ function buildTimeline(tl: gsap.core.Timeline, includeOutro: boolean) {
     .fromTo(".scene-success", { opacity: 0, scale: 0.5, transformOrigin: "905px 500px" }, { opacity: 1, scale: 1, duration: 0.6, ease: "back.out(2.5)" }, 9.5)
     .addLabel("organized", 10.0);
 
-  // Moment 7 (88-100%) — Smooth zoom-out, hero-copy scales down and moves to center, auth appears and moves up
-  tl.to(".hero-copy", { scale: 0.6, y: "-80%", duration: 0.8, ease: "power2.inOut" }, 10.2);
+  // Moment 7 (88-100%) — Smooth zoom-out, hero-copy scales down and moves to center, auth panel fades in
+  tl.to(".hero-copy", { scale: 0.9, y: "-26%", duration: 0.8, ease: "power2.inOut" }, 10.2)
+    .to(".auth-panel-wrapper", {scale:1.0, x:"1%",autoAlpha: 1, duration: 0.6, ease: "power2.out" }, 10.8);
 
   if (includeOutro) {
     tl.to(".cap-3", { autoAlpha: 0, duration: 0.3 }, 10.4)
@@ -103,7 +104,6 @@ function buildTimeline(tl: gsap.core.Timeline, includeOutro: boolean) {
         duration: 1.2,
         ease: "power2.inOut"
       }, 10.4)
-      .to(".auth-layer", { autoAlpha: 1, y: "-75%", duration: 0.8, ease: "power2.out" }, 11.0)
       .to({}, { duration: 0.4 });
   }
 }
@@ -178,17 +178,22 @@ export default function StoryScene() {
         <div className="full-page-grain" />
         <div className="scene-stage absolute inset-0 z-10">
           {/* Illustration on right side */}
-          <div className="absolute inset-x-0 bottom-0 h-[58%] md:inset-0 md:h-full md:left-[35%] md:w-[65%]">
+          <div className="absolute inset-x-0 bottom-0 h-[58%] md:inset-0 md:h-full md:left-[38%] md:w-[62%]">
             <SceneArt viewBox={mobile ? MOBILE_VIEWBOX : DESKTOP_VIEWBOX} />
           </div>
 
-          {/* Left zone: Branding (35-40%) */}
-          <div className="hero-copy absolute left-5 right-5 top-20 md:left-[5%] md:right-auto md:top-[30%] md:max-w-[25%] md:h-fit text-center z-20">
-            <h1 className="sr-only">sniff.</h1>
-            <Wordmark className="block text-7xl leading-none sm:text-8xl lg:text-[20rem] mx-auto mb-1" color="forest" />
-            <p className="tagline ml-20 mt-1 max-w-full font-heading text-lg font-semibold leading-none text-[#17231F] lg:text-3xl whitespace-nowrap">
-              Your job applications, organized.
-            </p>
+          {/* Left zone: Branding and Auth in single container */}
+          <div className="hero-copy absolute left-5 right-5 top-20 md:left-[10%] md:right-auto md:top-[32%] md:max-w-[40%] md:h-fit z-20 flex flex-col items-center md:items-start gap-9">
+            <div className="text-center md:text-left">
+              <h1 className="sr-only">sniff.</h1>
+              <Wordmark className="block text-7xl leading-none sm:text-8xl lg:text-[12rem] mb-2" color="forest" />
+              <p className="tagline max-w-full font-heading text-lg font-semibold leading-none text-[#17231F] lg:text-4xl whitespace-nowrap">
+                Your job applications, organized.
+              </p>
+            </div>
+            <div className="auth-panel-wrapper opacity-0 w-full">
+              <AuthPanel />
+            </div>
           </div>
 
           {!reduced && (
@@ -202,11 +207,7 @@ export default function StoryScene() {
           )}
         </div>
 
-        {!reduced && (
-          <div className="auth-layer invisible absolute left-5 top-1/2 -translate-y-1/2 z-30 md:left-[9%] md:top-[65%] md:translate-y-0 md:max-w-[25%]">
-            <AuthPanel />
-          </div>
-        )}
+
       </section>
 
       {reduced && (
