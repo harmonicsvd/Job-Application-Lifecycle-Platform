@@ -36,12 +36,7 @@ function PrivacyPolicy() {
             <p>We do not sell or share your personal data with third parties for marketing purposes. We may share data with service providers necessary to operate our application.</p>
           </section>
 
-          <section>
-            <h2 className="text-2xl font-semibold text-[#17231F] mt-8 mb-4">Contact Us</h2>
-            <p>
-              If you have questions about this privacy policy, please contact us at: <a href="mailto:support@sniffyourjobs.com" className="text-[#226B54] hover:underline">support@sniffyourjobs.com</a>
-            </p>
-          </section>
+
         </div>
       </div>
     </div>

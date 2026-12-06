@@ -57,12 +57,7 @@ function TermsOfService() {
             </p>
           </section>
 
-          <section>
-            <h2 className="text-2xl font-semibold text-[#17231F] mt-8 mb-4">Contact Us</h2>
-            <p>
-              If you have questions about these terms of service, please contact us at: <a href="mailto:support@sniffyourjobs.com" className="text-[#226B54] hover:underline">support@sniffyourjobs.com</a>
-            </p>
-          </section>
+
         </div>
       </div>
     </div>
