@@ -7,6 +7,7 @@ import AddApplicationModal from './components/AddApplicationModal';
 import { useAuth } from './contexts/AuthContext';
 import StoryScene from './components/StoryScene';
 import PrivacyPolicy from './components/PrivacyPolicy';
+import TermsOfService from './components/TermsOfService';
 import toast from 'react-hot-toast';
 import { Routes, Route, useLocation } from 'react-router-dom';
 
@@ -14,6 +15,7 @@ function App() {
   const { user, loading: authLoading } = useAuth();
   const location = useLocation();
   const isPrivacyPage = location.pathname === '/privacy';
+  const isTermsPage = location.pathname === '/terms';
 
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -127,9 +129,12 @@ function App() {
     return <div className="min-h-screen bg-background flex items-center justify-center">Loading...</div>;
   }
 
-  // Privacy policy page (public, no auth required)
+  // Privacy policy and terms pages (public, no auth required)
   if (isPrivacyPage) {
     return <PrivacyPolicy />;
+  }
+  if (isTermsPage) {
+    return <TermsOfService />;
   }
 
   // Redirect to login if not authenticated
@@ -288,6 +293,7 @@ function App() {
   return (
     <Routes>
       <Route path="/privacy" element={<PrivacyPolicy />} />
+      <Route path="/terms" element={<TermsOfService />} />
       <Route path="*" element={
         <div className="min-h-screen bg-background">
           <Navbar
