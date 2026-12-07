@@ -362,14 +362,7 @@ function App() {
 
         {/* Applications Section */}
         <div className="mb-4">
-          {/* Row 1: Applications Heading */}
-          <div className="mb-3">
-            <h2 className="text-2xl font-semibold font-display text-[#17231F]">
-              Applications.
-            </h2>
-          </div>
-
-          {/* Row 2: Filters + Search + Add Application */}
+          {/* Filters + Search + Add Application */}
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-b border-[#DDE2DA]/50 mb-4">
             {/* Left: Status Filters */}
             <div className="flex min-w-0 gap-6 overflow-x-auto">
