@@ -39,7 +39,11 @@ async def scheduled_sync():
 
         db = SessionLocal()
         try:
-            users_with_tokens = db.query(User).join(GmailToken).all()
+            # Use explicit join condition since no foreign key is defined
+            users_with_tokens = db.query(User).join(
+                GmailToken,
+                User.id == GmailToken.user_id
+            ).all()
             logger.info(f"Found {len(users_with_tokens)} users with Gmail tokens")
 
             total_emails = 0
