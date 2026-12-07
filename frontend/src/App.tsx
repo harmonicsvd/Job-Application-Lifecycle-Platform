@@ -155,10 +155,6 @@ function App() {
 
       // Normalize the error using our utility
       const normalizedError = normalizeError(error as any) as any;
-      console.log('Normalized error:', normalizedError);
-      console.log('Normalized error type:', typeof normalizedError);
-      console.log('Normalized error.message:', normalizedError.message);
-      console.log('Normalized error.message type:', typeof normalizedError.message);
 
       // If we got partial results, update the jobs list
       if (normalizedError.applications?.length > 0) {
@@ -167,9 +163,6 @@ function App() {
 
       // Get toast configuration
       const toastConfig = getToastConfig(normalizedError) as any;
-      console.log('Toast config:', toastConfig);
-      console.log('Toast config.message:', toastConfig.message);
-      console.log('Toast config.message type:', typeof toastConfig.message);
 
       // Show the toast
       if (toastConfig.type === 'success') {
