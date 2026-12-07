@@ -166,50 +166,50 @@ function App() {
       if (errorType === 'gmail_quota_exceeded') {
         if (savedCount > 0) {
           toast.success(`Processed ${savedCount} emails before hitting quota. Wait a few minutes and try again.`, {
-            id: 'gmail-quota-exceeded',
+            id: 'gmail-quota-partial',
             duration: 10000,
           });
         } else {
           toast.error('Gmail quota exceeded. Wait a few minutes and try again.', {
-            id: 'gmail-quota-exceeded',
+            id: 'gmail-quota-error',
             duration: 10000,
           });
         }
 
       } else if (errorType === 'groq_quota_exceeded') {
         const errorSubtype = (error as any).response?.data?.error_subtype;
-        
+
         if (savedCount > 0) {
           if (errorSubtype === 'tpm') {
             toast.success(`Processed ${savedCount} emails. Rate limit reached. Wait a moment and try again.`, {
-              id: 'groq-quota-exceeded',
+              id: 'groq-tpm-partial',
               duration: 10000,
             });
           } else if (errorSubtype === 'tpd') {
             toast.success(`Processed ${savedCount} emails. Daily quota exceeded. Wait for reset or change API key.`, {
-              id: 'groq-quota-exceeded',
+              id: 'groq-tpd-partial',
               duration: Infinity,
             });
           } else {
             toast.success(`Processed ${savedCount} emails before hitting quota. Change your API key or wait for the quota to reset.`, {
-              id: 'groq-quota-exceeded',
+              id: 'groq-partial',
               duration: 10000,
             });
           }
         } else {
           if (errorSubtype === 'tpm') {
             toast.error('Rate limit reached. Wait a moment and try again.', {
-              id: 'groq-quota-exceeded',
+              id: 'groq-tpm-error',
               duration: 10000,
             });
           } else if (errorSubtype === 'tpd') {
             toast.error('Daily quota exceeded. Wait for reset or change API key.', {
-              id: 'groq-quota-exceeded',
+              id: 'groq-tpd-error',
               duration: Infinity,
             });
           } else {
             toast.error('Groq quota exceeded. Change your API key or wait for the quota to reset.', {
-              id: 'groq-quota-exceeded',
+              id: 'groq-error',
               duration: 10000,
             });
           }
