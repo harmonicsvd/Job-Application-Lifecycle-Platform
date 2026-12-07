@@ -59,9 +59,9 @@ async def scheduled_sync():
                         max_results=max_results,
                         batch_size=5
                     )
-                    total_emails += result.get('total_emails', 0)
-                    total_applications += result.get('job_applications_found', 0)
-                    logger.info(f"User {user.email}: {result.get('total_emails', 0)} emails, {result.get('job_applications_found', 0)} applications")
+                    total_emails += len(result)
+                    total_applications += len([r for r in result if r['analysis'].is_job_related])
+                    logger.info(f"User {user.email}: {len(result)} emails processed, {len([r for r in result if r['analysis'].is_job_related])} job applications found")
                 except Exception as e:
                     logger.error(f"Failed to sync for user {user.email}: {e}")
 
