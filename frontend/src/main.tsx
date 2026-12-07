@@ -58,10 +58,12 @@ createRoot(document.getElementById('root')!).render(
 
                     {/* Notification title */}
                     <p className="text-sm font-semibold text-white leading-tight">
-                      {t.id.startsWith('gmail-quota')
+                      {t.id.includes('gmail-quota')
                         ? 'Gmail quota exceeded'
-                        : t.id.startsWith('groq-')
+                        : t.id.includes('groq-')
                         ? 'Groq quota exceeded'
+                        : t.id.includes('network')
+                        ? 'Network error'
                         : t.type === 'success'
                         ? 'Sync complete'
                         : 'Sync failed'}
