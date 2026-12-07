@@ -18,6 +18,9 @@ sync_history = {
     "last_sync": None,
     "last_sync_status": None,
     "last_sync_message": None,
+    "last_sync_error": None,  # Detailed error info
+    "last_sync_error_type": None,  # Error type (groq_quota_exceeded, gmail_quota_exceeded, etc.)
+    "last_sync_error_subtype": None,  # Error subtype (tpm, tpd, etc.)
     "next_sync": None
 }
 
@@ -28,6 +31,9 @@ async def scheduled_sync():
         logger.info("Starting scheduled sync for all users...")
         sync_history["last_sync_status"] = "running"
         sync_history["last_sync_message"] = "Sync in progress..."
+        sync_history["last_sync_error"] = None
+        sync_history["last_sync_error_type"] = None
+        sync_history["last_sync_error_subtype"] = None
 
         # Get sync config from environment
         days_back = int(os.getenv("SYNC_DAYS_BACK", "7"))
@@ -188,7 +194,25 @@ async def scheduled_sync():
                     total_applications += user_saved_count
                     logger.info(f"User {user.email}: {len(job_emails)} job-related emails, {user_saved_count} applications saved")
                 except Exception as e:
+                    error_str = str(e)
                     logger.error(f"Failed to sync for user {user.email}: {e}")
+
+                    # Detect quota errors (both Gmail and Groq)
+                    if "Quota exceeded" in error_str or "rateLimitExceeded" in error_str or "Rate limit reached" in error_str:
+                        if "gmail.googleapis.com" in error_str:
+                            sync_history["last_sync_error_type"] = "gmail_quota_exceeded"
+                            sync_history["last_sync_error"] = "Gmail API quota exceeded. Some emails were processed."
+                        elif "groq" in error_str.lower():
+                            if "tokens per minute" in error_str or "TPM" in error_str:
+                                sync_history["last_sync_error_subtype"] = "tpm"
+                                sync_history["last_sync_error"] = "Groq rate limit (TPM) reached. Wait a moment and try again."
+                            elif "tokens per day" in error_str or "TPD" in error_str:
+                                sync_history["last_sync_error_subtype"] = "tpd"
+                                sync_history["last_sync_error"] = "Groq quota (TPD) exceeded. Wait for quota reset or change API key."
+                            else:
+                                sync_history["last_sync_error"] = "Groq quota exceeded. Some emails were processed."
+                            sync_history["last_sync_error_type"] = "groq_quota_exceeded"
+
                     # Commit any partial results before error
                     try:
                         db.commit()
@@ -209,9 +233,26 @@ async def scheduled_sync():
             db.close()
 
     except Exception as e:
+        error_str = str(e)
         logger.error(f"Scheduled sync failed: {e}")
         sync_history["last_sync_status"] = "failed"
-        sync_history["last_sync_message"] = f"Error: {str(e)}"
+        sync_history["last_sync_message"] = f"Error: {error_str}"
+
+        # Detect quota errors
+        if "Quota exceeded" in error_str or "rateLimitExceeded" in error_str or "Rate limit reached" in error_str:
+            if "gmail.googleapis.com" in error_str:
+                sync_history["last_sync_error_type"] = "gmail_quota_exceeded"
+                sync_history["last_sync_error"] = "Gmail API quota exceeded."
+            elif "groq" in error_str.lower():
+                if "tokens per minute" in error_str or "TPM" in error_str:
+                    sync_history["last_sync_error_subtype"] = "tpm"
+                    sync_history["last_sync_error"] = "Groq rate limit (TPM) reached. Wait a moment and try again."
+                elif "tokens per day" in error_str or "TPD" in error_str:
+                    sync_history["last_sync_error_subtype"] = "tpd"
+                    sync_history["last_sync_error"] = "Groq quota (TPD) exceeded. Wait for quota reset or change API key."
+                else:
+                    sync_history["last_sync_error"] = "Groq quota exceeded."
+                sync_history["last_sync_error_type"] = "groq_quota_exceeded"
 
 
 def start_scheduler():
@@ -269,6 +310,9 @@ def get_sync_status():
         ),
         "last_sync_status": sync_history["last_sync_status"],
         "last_sync_message": sync_history["last_sync_message"],
+        "last_sync_error": sync_history["last_sync_error"],
+        "last_sync_error_type": sync_history["last_sync_error_type"],
+        "last_sync_error_subtype": sync_history["last_sync_error_subtype"],
         "next_sync": (
             sync_history["next_sync"].isoformat()
             if sync_history["next_sync"] else None

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { jobsApi } from './api/jobs';
 import { RefreshCw, Trash2, ChevronDown } from 'lucide-react';
 import Navbar from './components/Navbar';
@@ -28,6 +28,7 @@ function App() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const [currentPage, setCurrentPage] = useState(1);
+  const previousSyncStatusRef = useRef(null);
   const [itemsPerPage] = useState(10);
 
   // Define fetchJobs BEFORE using it
@@ -66,7 +67,36 @@ function App() {
     const fetchSyncStatus = async () => {
       try {
         const status = await jobsApi.getSyncStatus();
+        const previousStatus = previousSyncStatusRef.current;
+
+        // Detect status changes and show toasts
+        if (previousStatus) {
+          // Scheduler started running
+          if (previousStatus.last_sync_status !== 'running' && status.last_sync_status === 'running') {
+            toast.success('Automatic sync started', {
+              id: 'scheduler-started',
+              duration: 5000,
+            });
+          }
+          // Scheduler failed
+          else if (previousStatus.last_sync_status === 'running' && status.last_sync_status === 'failed') {
+            const errorMessage = status.last_sync_error || 'Automatic sync failed';
+            toast.error(errorMessage, {
+              id: 'scheduler-failed',
+              duration: Infinity,
+            });
+          }
+          // Scheduler succeeded
+          else if (previousStatus.last_sync_status === 'running' && status.last_sync_status === 'success') {
+            toast.success(status.last_sync_message || 'Automatic sync completed', {
+              id: 'scheduler-success',
+              duration: 5000,
+            });
+          }
+        }
+
         setSyncStatus(status);
+        previousSyncStatusRef.current = status;
       } catch (error) {
         console.error('Error fetching sync status:', error as any);
       }
