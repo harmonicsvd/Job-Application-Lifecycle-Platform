@@ -151,6 +151,8 @@ function App() {
     } 
     catch (error) {
       console.error('Sync failed:', error);
+      console.error('Error response:', error.response);
+      console.error('Error data:', error.response?.data);
 
       const errorType = error.response?.data?.error_type;
       const savedApplications = error.response?.data?.applications || [];
@@ -214,7 +216,9 @@ function App() {
         }
 
       } else {
-        toast.error('Sync failed. Please try again.', {
+        // Fallback: show the actual error message from backend if available
+        const errorMessage = error.response?.data?.message || error.response?.data?.detail || 'Sync failed. Please try again.';
+        toast.error(errorMessage, {
           id: 'gmail-sync-error',
           duration: Infinity,
           icon: null,
