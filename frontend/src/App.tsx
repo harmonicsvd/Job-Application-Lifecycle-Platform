@@ -158,6 +158,9 @@ function App() {
       const savedApplications = (error as any).response?.data?.applications || [];
       const savedCount = (error as any).response?.data?.saved_count || 0;
 
+      console.log('errorType:', errorType);
+      console.log('savedCount:', savedCount);
+
       // If we got partial results, update the jobs list
       if (savedApplications.length > 0) {
         await fetchJobs();
