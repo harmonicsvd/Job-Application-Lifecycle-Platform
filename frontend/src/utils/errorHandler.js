@@ -48,11 +48,24 @@ export const normalizeError = (error) => {
   // Handle FastAPI detail responses (can be string or object)
   let errorType = data?.error_type || ERROR_TYPES.UNKNOWN_ERROR;
   let errorSubtype = data?.error_subtype || null;
-  let userMessage = data?.message || data?.detail || 'An error occurred. Please try again.';
+  let userMessage = 'An error occurred. Please try again.';
 
-  // If detail is a string, use it as the message
-  if (typeof data?.detail === 'string') {
+  // Extract message from backend response
+  // Handle string message
+  if (typeof data?.message === 'string') {
+    userMessage = data.message;
+  }
+  // Handle object message (FastAPI detail object)
+  else if (typeof data?.message === 'object' && data?.message?.message) {
+    userMessage = data.message.message;
+  }
+  // Handle string detail
+  else if (typeof data?.detail === 'string') {
     userMessage = data.detail;
+  }
+  // Handle object detail
+  else if (typeof data?.detail === 'object' && data?.detail?.message) {
+    userMessage = data.detail.message;
   }
 
   // If error_type is not in our known types, treat as unknown
@@ -149,6 +162,6 @@ export const getToastConfig = (normalizedError) => {
     id: toastId,
     message,
     type: partialSuccess ? 'success' : 'error',
-    duration: subtype === ERROR_SUBTYPES.TPD ? Infinity : 10000,
+    duration: Infinity, // Keep toast visible until user closes it
   };
 };
