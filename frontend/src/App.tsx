@@ -216,7 +216,9 @@ function App() {
       } else {
         // Fallback: show the actual error message from backend if available
         const errorMessage = error.response?.data?.message || error.response?.data?.detail || 'Sync failed. Please try again.';
-        toast.error(errorMessage, {
+        // Ensure errorMessage is a string, not an object
+        const messageString = typeof errorMessage === 'string' ? errorMessage : 'Sync failed. Please try again.';
+        toast.error(messageString, {
           id: 'gmail-sync-error',
           duration: Infinity,
           icon: null,

@@ -71,7 +71,9 @@ createRoot(document.getElementById('root')!).render(
                     <div className="text-xs text-white/70 mt-1 leading-tight text-left break-words">
                       {typeof t.message === 'function'
                         ? t.message(t)
-                        : t.message}
+                        : typeof t.message === 'string'
+                        ? t.message
+                        : String(t.message || '')}
                     </div>
 
                   </div>
