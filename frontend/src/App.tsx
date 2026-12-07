@@ -36,7 +36,7 @@ function App() {
       const data = await jobsApi.getAllJobs();
       setJobs(data);
     } catch (error) {
-      console.error('Error fetching jobs:', error);
+      console.error('Error fetching jobs:', error as any);
     } finally {
       setLoading(false);
     }
@@ -67,7 +67,7 @@ function App() {
         const status = await jobsApi.getSyncStatus();
         setSyncStatus(status);
       } catch (error) {
-        console.error('Error fetching sync status:', error);
+        console.error('Error fetching sync status:', error as any);
       }
     };
     fetchSyncStatus();
@@ -151,12 +151,12 @@ function App() {
     } 
     catch (error) {
       console.error('Sync failed:', error);
-      console.error('Error status:', error.response?.status);
-      console.error('Error data:', error.response?.data);
+      console.error('Error status:', (error as any).response?.status);
+      console.error('Error data:', (error as any).response?.data);
 
-      const errorType = error.response?.data?.error_type;
-      const savedApplications = error.response?.data?.applications || [];
-      const savedCount = error.response?.data?.saved_count || 0;
+      const errorType = (error as any).response?.data?.error_type;
+      const savedApplications = (error as any).response?.data?.applications || [];
+      const savedCount = (error as any).response?.data?.saved_count || 0;
 
       // If we got partial results, update the jobs list
       if (savedApplications.length > 0) {
@@ -177,7 +177,7 @@ function App() {
         }
 
       } else if (errorType === 'groq_quota_exceeded') {
-        const errorSubtype = error.response?.data?.error_subtype;
+        const errorSubtype = (error as any).response?.data?.error_subtype;
         
         if (savedCount > 0) {
           if (errorSubtype === 'tpm') {
@@ -217,7 +217,7 @@ function App() {
 
       } else {
         // Fallback: show the actual error message from backend if available
-        const errorMessage = error.response?.data?.message || error.response?.data?.detail || 'Sync failed. Please try again.';
+        const errorMessage = (error as any).response?.data?.message || (error as any).response?.data?.detail || 'Sync failed. Please try again.';
         // Ensure errorMessage is a string, not an object
         const messageString = typeof errorMessage === 'string' ? errorMessage : 'Sync failed. Please try again.';
         toast.error(messageString, {
@@ -237,7 +237,7 @@ function App() {
       await jobsApi.updateJobStatus(id, newStatus);
       await fetchJobs();
     } catch (error) {
-      console.error('Error updating status:', error);
+      console.error('Error updating status:', error as any);
     }
   };
 
@@ -254,7 +254,7 @@ function App() {
       await jobsApi.deleteJob(id);
       await fetchJobs();
     } catch (error) {
-      console.error('Error deleting job:', error);
+      console.error('Error deleting job:', error as any);
     }
   };
 
@@ -263,7 +263,7 @@ function App() {
       await jobsApi.createJob(jobData);
       await fetchJobs();
     } catch (error) {
-      console.error('Error adding application:', error);
+      console.error('Error adding application:', error as any);
     }
   };
 
