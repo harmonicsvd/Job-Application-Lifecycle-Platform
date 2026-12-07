@@ -178,6 +178,7 @@ function App() {
 
       } else if (errorType === 'groq_quota_exceeded') {
         const errorSubtype = (error as any).response?.data?.error_subtype;
+        console.log('Groq quota exceeded, subtype:', errorSubtype, 'savedCount:', savedCount);
 
         if (savedCount > 0) {
           if (errorSubtype === 'tpm') {
@@ -198,16 +199,19 @@ function App() {
           }
         } else {
           if (errorSubtype === 'tpm') {
+            console.log('Showing TPM error toast');
             toast.error('Rate limit reached. Wait a moment and try again.', {
               id: 'groq-tpm-error',
               duration: 10000,
             });
           } else if (errorSubtype === 'tpd') {
+            console.log('Showing TPD error toast');
             toast.error('Daily quota exceeded. Wait for reset or change API key.', {
               id: 'groq-tpd-error',
               duration: Infinity,
             });
           } else {
+            console.log('Showing general Groq error toast');
             toast.error('Groq quota exceeded. Change your API key or wait for the quota to reset.', {
               id: 'groq-error',
               duration: 10000,
