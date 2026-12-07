@@ -112,7 +112,14 @@ export const getUserMessage = (normalizedError) => {
 
     default:
       // Use the backend message if available, otherwise use a generic message
-      return message || 'An error occurred. Please try again.';
+      // Ensure message is always a string
+      if (typeof message === 'string') {
+        return message;
+      }
+      if (message && typeof message === 'object') {
+        return message.toString();
+      }
+      return 'An error occurred. Please try again.';
   }
 };
 
