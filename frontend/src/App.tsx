@@ -154,16 +154,16 @@ function App() {
       console.error('Sync failed:', error);
 
       // Normalize the error using our utility
-      const normalizedError = normalizeError(error as any);
+      const normalizedError = normalizeError(error as any) as any;
       console.log('Normalized error:', normalizedError);
 
       // If we got partial results, update the jobs list
-      if (normalizedError.applications.length > 0) {
+      if (normalizedError.applications?.length > 0) {
         await fetchJobs();
       }
 
       // Get toast configuration
-      const toastConfig = getToastConfig(normalizedError);
+      const toastConfig = getToastConfig(normalizedError) as any;
 
       // Show the toast
       if (toastConfig.type === 'success') {
@@ -189,7 +189,7 @@ function App() {
       await fetchJobs();
     } catch (error) {
       console.error('Error updating status:', error as any);
-      const normalizedError = normalizeError(error as any);
+      const normalizedError = normalizeError(error as any) as any;
       toast.error(normalizedError.message || 'Failed to update status. Please try again.');
     }
   };
@@ -209,7 +209,7 @@ function App() {
       toast.success('Application deleted successfully');
     } catch (error) {
       console.error('Error deleting job:', error as any);
-      const normalizedError = normalizeError(error as any);
+      const normalizedError = normalizeError(error as any) as any;
       toast.error(normalizedError.message || 'Failed to delete application. Please try again.');
     }
   };
@@ -221,7 +221,7 @@ function App() {
       toast.success('Application added successfully');
     } catch (error) {
       console.error('Error adding application:', error as any);
-      const normalizedError = normalizeError(error as any);
+      const normalizedError = normalizeError(error as any) as any;
       toast.error(normalizedError.message || 'Failed to add application. Please try again.');
     }
   };

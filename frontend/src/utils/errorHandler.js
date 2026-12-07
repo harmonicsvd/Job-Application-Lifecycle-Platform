@@ -17,9 +17,20 @@ export const ERROR_SUBTYPES = {
 };
 
 /**
+ * @typedef {Object} NormalizedError
+ * @property {string} type - Error type
+ * @property {string|null} subtype - Error subtype (e.g., 'tpm', 'tpd')
+ * @property {string} message - User-friendly error message
+ * @property {number|null} statusCode - HTTP status code
+ * @property {number} savedCount - Number of items saved before error
+ * @property {Array} applications - Partial results
+ * @property {Error} originalError - Original error object
+ */
+
+/**
  * Normalize error from Axios response or network error
  * @param {Error} error - The caught error
- * @returns {Object} Normalized error object
+ * @returns {NormalizedError} Normalized error object
  */
 export const normalizeError = (error) => {
   // Network error (no response)
