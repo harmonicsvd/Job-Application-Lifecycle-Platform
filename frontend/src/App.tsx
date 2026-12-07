@@ -151,6 +151,8 @@ function App() {
     } 
     catch (error) {
       console.error('Sync failed:', error);
+      console.error('Error status:', error.response?.status);
+      console.error('Error data:', error.response?.data);
 
       const errorType = error.response?.data?.error_type;
       const savedApplications = error.response?.data?.applications || [];
