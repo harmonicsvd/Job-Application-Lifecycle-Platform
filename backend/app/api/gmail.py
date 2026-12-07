@@ -25,10 +25,18 @@ def sync_gmail_emails(
     Fetch emails from Gmail, analyze with AI, and save job applications to database
     """
     saved_applications = []  # Initialize before try block
-    
+
+    import traceback
+    import logging
+    logger = logging.getLogger(__name__)
+
     try:
+        logger.info(f"Starting sync for user {current_user.id} ({current_user.email})")
+        print(f"[DEBUG] Starting sync for user {current_user.id} ({current_user.email})")
+
         # Initialize processor
         processor = EmailProcessor(user_id=current_user.id, db=db)
+        print(f"[DEBUG] EmailProcessor initialized successfully")
 
         # Get already processed Gmail message IDs for this user
         processed_message_ids = set(
@@ -175,8 +183,12 @@ def sync_gmail_emails(
         return saved_applications
         
     except Exception as e:
-        
         error_str = str(e)
+        traceback_str = traceback.format_exc()
+        logger.error(f"Sync error: {error_str}\n{traceback_str}")
+        print(f"[ERROR] Sync error: {error_str}")
+        print(f"[ERROR] Traceback:\n{traceback_str}")
+
         # Detect quota errors (both Gmail and Groq)
         if "Quota exceeded" in error_str or "rateLimitExceeded" in error_str or "Rate limit reached" in error_str:
             if "gmail.googleapis.com" in error_str:
