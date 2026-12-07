@@ -2,8 +2,21 @@ import { useState } from 'react';
 
 const statusOptions = ['Applied', 'Interviewing', 'Offer', 'Rejected', 'Withdrawn'];
 
-export default function AddApplicationModal({ isOpen, onClose, onAdd }) {
-  const [formData, setFormData] = useState({
+interface JobData {
+  company: string;
+  role: string;
+  status: string;
+  application_date: string;
+}
+
+interface AddApplicationModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onAdd: (jobData: JobData) => void;
+}
+
+export default function AddApplicationModal({ isOpen, onClose, onAdd }: AddApplicationModalProps) {
+  const [formData, setFormData] = useState<JobData>({
     company: '',
     role: '',
     status: 'Applied',
@@ -12,7 +25,7 @@ export default function AddApplicationModal({ isOpen, onClose, onAdd }) {
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onAdd(formData);
     onClose();
@@ -38,14 +51,14 @@ export default function AddApplicationModal({ isOpen, onClose, onAdd }) {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" onClick={onClose}>
-      <div 
+      <div
         className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#DDE2DA]">
           <h2 className="text-xl font-bold font-display text-text">Add Application</h2>
-          <button 
+          <button
             onClick={onClose}
             className="text-text-light hover:text-text transition-colors"
           >

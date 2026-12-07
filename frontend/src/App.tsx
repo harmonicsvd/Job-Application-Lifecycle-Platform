@@ -1,21 +1,15 @@
 import { useState, useEffect, useMemo } from 'react';
 import { jobsApi } from './api/jobs';
-import { RefreshCw, Settings, Trash2, ChevronDown } from 'lucide-react';
+import { RefreshCw, Trash2, ChevronDown } from 'lucide-react';
 import Navbar from './components/Navbar';
 import SettingsModal from './components/SettingsModal';
 import AddApplicationModal from './components/AddApplicationModal';
 import { useAuth } from './contexts/AuthContext';
 import StoryScene from './components/StoryScene';
-import PrivacyPolicy from './components/PrivacyPolicy';
-import TermsOfService from './components/TermsOfService';
 import toast from 'react-hot-toast';
-import { Routes, Route, useLocation } from 'react-router-dom';
 
 function App() {
   const { user, loading: authLoading } = useAuth();
-  const location = useLocation();
-  const isPrivacyPage = location.pathname === '/privacy';
-  const isTermsPage = location.pathname === '/terms';
 
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -129,14 +123,6 @@ function App() {
     return <div className="min-h-screen bg-background flex items-center justify-center">Loading...</div>;
   }
 
-  // Privacy policy and terms pages (public, no auth required)
-  if (isPrivacyPage) {
-    return <PrivacyPolicy />;
-  }
-  if (isTermsPage) {
-    return <TermsOfService />;
-  }
-
   // Redirect to login if not authenticated
   if (!user) {
     return <StoryScene />;
@@ -228,7 +214,11 @@ function App() {
         }
 
       } else {
-        toast.error('Sync failed. Please try again.', {
+        // Fallback: show the actual error message from backend if available
+        const errorMessage = error.response?.data?.message || error.response?.data?.detail || 'Sync failed. Please try again.';
+        // Ensure errorMessage is a string, not an object
+        const messageString = typeof errorMessage === 'string' ? errorMessage : 'Sync failed. Please try again.';
+        toast.error(messageString, {
           id: 'gmail-sync-error',
           duration: Infinity,
           icon: null,
@@ -291,28 +281,24 @@ function App() {
   const filterOptions = ['All', 'Applied', 'Interviewing', 'Offer', 'Rejected', 'Withdrawn'];
 
   return (
-    <Routes>
-      <Route path="/privacy" element={<PrivacyPolicy />} />
-      <Route path="/terms" element={<TermsOfService />} />
-      <Route path="*" element={
-        <div className="min-h-screen bg-background">
-          <Navbar
-            showSettings={showSettings}
-            onToggleSettings={() => setShowSettings(!showSettings)}
-          />
-      
-      <div className="max-w-7xl mx-auto px-8 py-4">
+    <div className="min-h-screen bg-[#F5F5F0]">
+      <Navbar
+        showSettings={showSettings}
+        onToggleSettings={() => setShowSettings(!showSettings)}
+      />
+
+      <div className="w-full px-6 md:px-12 lg:px-16 pt-24 pb-3">
         {/* Workspace Header */}
-        <header className="mb-2 flex items-start justify-between gap-8">
+        <header className="mb-4 flex items-start justify-between gap-8">
           {/* Left Group */}
           <div className="flex-1">
-            <p className="text-xs font-medium text-text-light uppercase tracking-widest mb-1">
+            <p className="text-xs font-medium text-[#5A6B64] uppercase tracking-widest mb-1">
               OVERVIEW / 2026
             </p>
-            <h1 className="text-5xl font-extrabold font-display text-text mb-1 tracking-tight -ml-1.5">
-              Your Workspace<span className="text-accent">.</span>
+            <h1 className="text-5xl font-extrabold font-display text-[#17231F] mb-1 tracking-tight -ml-1.5">
+              Your Workspace<span className="text-[#A8C7A7]">.</span>
             </h1>
-            <p className="text-lg text-text-light">
+            <p className="text-lg text-[#5A6B64]">
               A clearer view of your job search.
             </p>
           </div>
@@ -351,40 +337,33 @@ function App() {
         </header>
 
         {/* Statistics */}
-        <div className="mb-2 grid grid-cols-5 gap-6 py-5 border-b border-border">
+        <div className="mb-6 grid grid-cols-5 gap-6 py-3 border-b border-[#DDE2DA]/50">
           <div>
-            <p className="text-3xl font-extrabold font-display text-text">{jobs.length}</p>
-            <p className="text-xs font-medium text-text-light uppercase tracking-wider mt-1">Total</p>
+            <p className="text-3xl font-extrabold font-display text-[#17231F]">{jobs.length}</p>
+            <p className="text-xs font-medium text-[#5A6B64] uppercase tracking-wider mt-1">Total</p>
           </div>
           <div>
-            <p className="text-3xl font-extrabold font-display text-text">{jobs.filter(j => j.status === 'Applied').length}</p>
-            <p className="text-xs font-medium text-text-light uppercase tracking-wider mt-1">Applied</p>
+            <p className="text-3xl font-extrabold font-display text-[#17231F]">{jobs.filter(j => j.status === 'Applied').length}</p>
+            <p className="text-xs font-medium text-[#5A6B64] uppercase tracking-wider mt-1">Applied</p>
           </div>
           <div>
-            <p className="text-3xl font-extrabold font-display text-accent">{jobs.filter(j => j.status === 'Interviewing').length}</p>
-            <p className="text-xs font-medium text-text-light uppercase tracking-wider mt-1">Interviewing</p>
+            <p className="text-3xl font-extrabold font-display text-[#226B54]">{jobs.filter(j => j.status === 'Interviewing').length}</p>
+            <p className="text-xs font-medium text-[#5A6B64] uppercase tracking-wider mt-1">Interviewing</p>
           </div>
           <div>
-            <p className="text-3xl font-extrabold font-display text-accent">{jobs.filter(j => j.status === 'Offer').length}</p>
-            <p className="text-xs font-medium text-text-light uppercase tracking-wider mt-1">Offers</p>
+            <p className="text-3xl font-extrabold font-display text-[#226B54]">{jobs.filter(j => j.status === 'Offer').length}</p>
+            <p className="text-xs font-medium text-[#5A6B64] uppercase tracking-wider mt-1">Offers</p>
           </div>
           <div>
-            <p className="text-3xl font-extrabold font-display text-status-rejected">{jobs.filter(j => j.status === 'Rejected').length}</p>
-            <p className="text-xs font-medium text-text-light uppercase tracking-wider mt-1">Rejected</p>
+            <p className="text-3xl font-extrabold font-display text-[#E57373]">{jobs.filter(j => j.status === 'Rejected').length}</p>
+            <p className="text-xs font-medium text-[#5A6B64] uppercase tracking-wider mt-1">Rejected</p>
           </div>
         </div>
 
         {/* Applications Section */}
         <div className="mb-4">
-          {/* Row 1: Applications Heading */}
-          <div className="mb-3">
-            <h2 className="text-2xl font-semibold font-display text-text">
-              Applications.
-            </h2>
-          </div>
-
-          {/* Row 2: Filters + Search + Add Application */}
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-b border-border mb-4">
+          {/* Filters + Search + Add Application */}
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-b border-[#DDE2DA]/50 mb-4">
             {/* Left: Status Filters */}
             <div className="flex min-w-0 gap-6 overflow-x-auto">
               {filterOptions.map((status) => (
@@ -392,11 +371,11 @@ function App() {
                   key={status}
                   onClick={() => setFilter(status)}
                   className={`h-11 shrink-0 border-b-2 text-sm font-medium transition-colors
-                    focus-visible:outline-2 focus-visible:outline-accent
+                    focus-visible:outline-2 focus-visible:outline-[#226B54]
                     ${
                       filter === status
-                        ? 'text-text border-accent'
-                        : 'text-text-light border-transparent hover:text-text'
+                        ? 'text-[#17231F] border-[#226B54]'
+                        : 'text-[#5A6B64] border-transparent hover:text-[#17231F]'
                     }`}
                 >
                   {status}
@@ -407,8 +386,8 @@ function App() {
             {/* Right: Search + Add Application */}
             <div className="flex items-center gap-2 pb-3 lg:pb-0">
               {/* Search Input - No Underline */}
-              <div className="relative w-64 border-b border-transparent focus-within:border-accent transition-colors">
-                <div className="absolute left-2 top-1/2 -translate-y-1/2 text-text-light/60 pointer-events-none">
+              <div className="relative w-64 border-b border-transparent focus-within:border-[#226B54] transition-colors">
+                <div className="absolute left-2 top-1/2 -translate-y-1/2 text-[#5A6B64]/60 pointer-events-none">
                   <svg
                     width="16"
                     height="16"
@@ -430,14 +409,14 @@ function App() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   aria-label="Search applications"
-                  className="search-input w-full pl-8 pr-2 py-2 bg-transparent border-0 rounded-none text-sm text-text placeholder:text-text-light/50 outline-none focus:outline-none focus:ring-0"
+                  className="search-input w-full pl-8 pr-2 py-2 bg-transparent border-0 rounded-none text-sm text-[#17231F] placeholder:text-[#5A6B64]/50 outline-none focus:outline-none focus:ring-0"
                 />
               </div>
 
               {/* Add Application Button */}
               <button
                 onClick={() => setShowAddModal(true)}
-                className="shrink-0 whitespace-nowrap px-4 py-2 bg-accent text-white text-sm font-medium rounded-md hover:bg-accent/90 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="shrink-0 whitespace-nowrap px-4 py-2 bg-[#226B54] text-white text-sm font-medium rounded-md hover:bg-[#1A523F] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#226B54]"
               >
                 +
               </button>
@@ -446,27 +425,27 @@ function App() {
         </div>
 
         {loading ? (
-          <div className="text-center py-12 text-text">Loading...</div>
+          <div className="text-center py-12 text-[#17231F]">Loading...</div>
         ) : (
-          <div className="bg-surface rounded border border-border overflow-hidden">
+          <div className="bg-white rounded border border-[#DDE2DA]/50 overflow-hidden">
             <div className="max-h-[500px] overflow-y-auto">
               <table className="min-w-full table-fixed">
-                <thead className="bg-gray-50 sticky top-0">
+                <thead className="bg-[#F5F5F0] sticky top-0">
                   <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-text-light uppercase w-1/4">Company</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-text-light uppercase w-1/4">Role</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-text-light uppercase w-32">Status</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-text-light uppercase w-28">Date</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-text-light uppercase w-16">Actions</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-[#5A6B64] uppercase w-[30%]">Company</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-[#5A6B64] uppercase w-[30%]">Role</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-[#5A6B64] uppercase w-[15%]">Status</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-[#5A6B64] uppercase w-[15%]">Date</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-[#5A6B64] uppercase w-[10%]">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody className="divide-y divide-[#DDE2DA]/50">
                   {currentJobs.map((job) => (
-                    <tr key={job.id} className="hover:bg-gray-50">
-                      <td className="px-4 py-3 text-sm font-medium text-text truncate" title={job.company}>
+                    <tr key={job.id} className="hover:bg-[#F5F5F0]/50">
+                      <td className="px-4 py-3 text-sm font-medium text-[#17231F] truncate" title={job.company}>
                         {job.company}
                       </td>
-                      <td className="px-4 py-3 text-sm text-text-light truncate" title={job.role}>
+                      <td className="px-4 py-3 text-sm text-[#5A6B64] truncate" title={job.role}>
                         {job.role}
                       </td>
                       <td className="px-4 py-3 text-sm">
@@ -474,28 +453,28 @@ function App() {
                           <select
                             value={job.status}
                             onChange={(e) => handleStatusChange(job.id, e.target.value)}
-                            className={`w-full appearance-none pr-8 py-1.5 px-3 rounded-md text-xs font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-1 ${
-                              job.status === 'Applied' ? 'bg-status-applied/20 text-status-applied' :
-                              job.status === 'Interviewing' ? 'bg-status-interviewing/20 text-status-interviewing' :
-                              job.status === 'Offer' ? 'bg-status-offer/20 text-status-offer' :
-                              job.status === 'Rejected' ? 'bg-status-rejected/20 text-status-rejected' :
-                              'bg-status-withdrawn/20 text-status-withdrawn'
+                            className={`w-full appearance-none pr-8 py-1.5 px-3 rounded-md text-xs font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#226B54] focus:ring-offset-1 ${
+                              job.status === 'Applied' ? 'bg-[#A8C7A7]/20 text-[#226B54]' :
+                              job.status === 'Interviewing' ? 'bg-[#A8C7A7]/20 text-[#226B54]' :
+                              job.status === 'Offer' ? 'bg-[#A8C7A7]/20 text-[#226B54]' :
+                              job.status === 'Rejected' ? 'bg-[#E57373]/20 text-[#E57373]' :
+                              'bg-gray-200/20 text-gray-600'
                             }`}
                           >
                             {statusOptions.map((status) => (
                               <option key={status} value={status}>{status}</option>
                             ))}
                           </select>
-                          <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-text-light pointer-events-none" />
+                          <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-[#5A6B64] pointer-events-none" />
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-sm text-text-light whitespace-nowrap">
+                      <td className="px-4 py-3 text-sm text-[#5A6B64] whitespace-nowrap">
                         {job.application_date ? new Date(job.application_date).toLocaleDateString() : 'N/A'}
                       </td>
                       <td className="px-4 py-3 text-sm">
                         <button
                           onClick={() => handleDelete(job.id)}
-                          className="text-status-rejected hover:opacity-80"
+                          className="text-[#E57373] hover:opacity-80"
                           title="Delete"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -506,18 +485,18 @@ function App() {
                 </tbody>
               </table>
             </div>
-            
+
             {/* Pagination */}
             {filteredJobs.length > itemsPerPage && (
-              <div className="flex items-center justify-between px-4 py-3 border-t border-border bg-gray-50">
-                <div className="text-sm text-text-light">
+              <div className="flex items-center justify-between px-4 py-3 border-t border-[#DDE2DA]/50 bg-[#F5F5F0]/50">
+                <div className="text-sm text-[#5A6B64]">
                   Showing {indexOfFirstItem + 1}-{Math.min(indexOfLastItem, filteredJobs.length)} of {filteredJobs.length}
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={handlePreviousPage}
                     disabled={currentPage === 1}
-                    className="px-3 py-1 text-sm border border-border rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-3 py-1 text-sm border border-[#DDE2DA]/50 rounded hover:bg-[#F5F5F0] disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Previous
                   </button>
@@ -528,8 +507,8 @@ function App() {
                         onClick={() => handlePageChange(page)}
                         className={`px-3 py-1 text-sm border rounded ${
                           currentPage === page
-                            ? 'bg-accent text-white border-accent'
-                            : 'border-border hover:bg-gray-100'
+                            ? 'bg-[#226B54] text-white border-[#226B54]'
+                            : 'border-[#DDE2DA]/50 hover:bg-[#F5F5F0]'
                         }`}
                       >
                         {page}
@@ -539,17 +518,17 @@ function App() {
                   <button
                     onClick={handleNextPage}
                     disabled={currentPage === totalPages}
-                    className="px-3 py-1 text-sm border border-border rounded hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-3 py-1 text-sm border border-[#DDE2DA]/50 rounded hover:bg-[#F5F5F0] disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Next
                   </button>
                 </div>
               </div>
             )}
-            
+
             {filteredJobs.length === 0 && (
-              <div className="text-center py-12 text-text-light">
-                {searchQuery 
+              <div className="text-center py-12 text-[#5A6B64]">
+                {searchQuery
                   ? `No applications matching "${searchQuery}"`
                   : filter === 'All'
                   ? 'No job applications found. Click "Sync Gmail" to fetch your applications.'
@@ -574,8 +553,6 @@ function App() {
         onAdd={handleAddApplication}
       />
     </div>
-      } />
-    </Routes>
   );
 }
 

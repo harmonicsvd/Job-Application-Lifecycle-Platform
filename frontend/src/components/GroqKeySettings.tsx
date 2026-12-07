@@ -13,7 +13,7 @@ function GroqKeySettings() {
 
   const handleUpdateGroqKey = async () => {
     if (!groqKey.trim()) return;
-    
+
     setIsUpdatingKey(true);
     try {
       await axios.put('/api/user/groq-key', { groq_key: groqKey }, {
@@ -34,9 +34,9 @@ function GroqKeySettings() {
         <h3 className="text-lg font-semibold text-text mb-1">Groq API Key</h3>
         <p className="text-sm text-text-light">
           Your API key is used for email classification. Get your key from{' '}
-          <a 
-            href="https://console.groq.com/keys" 
-            target="_blank" 
+          <a
+            href="https://console.groq.com/keys"
+            target="_blank"
             rel="noopener noreferrer"
             className="text-accent hover:underline"
           >

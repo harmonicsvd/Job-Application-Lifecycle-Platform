@@ -2,8 +2,27 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 
-function GmailSyncSettings({ config, onSave, syncStatus }) {
-  const [tempConfig, setTempConfig] = useState(config);
+interface SyncConfig {
+  daysBack: number;
+  maxResults: number;
+}
+
+interface SyncStatus {
+  scheduler_running: boolean;
+  last_sync: string | null;
+  last_sync_status: string | null;
+  last_sync_message: string | null;
+  next_sync: string | null;
+}
+
+interface GmailSyncSettingsProps {
+  config: SyncConfig;
+  onSave: (config: SyncConfig) => void;
+  syncStatus: SyncStatus | null;
+}
+
+function GmailSyncSettings({ config, onSave, syncStatus }: GmailSyncSettingsProps) {
+  const [tempConfig, setTempConfig] = useState<SyncConfig>(config);
   const [groqKey, setGroqKey] = useState('');
   const [isUpdatingKey, setIsUpdatingKey] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -21,7 +40,7 @@ function GmailSyncSettings({ config, onSave, syncStatus }) {
 
   const handleUpdateGroqKey = async () => {
     if (!groqKey.trim()) return;
-    
+
     setIsUpdatingKey(true);
     try {
       await axios.put('/api/user/groq-key', { groq_key: groqKey });
@@ -117,8 +136,6 @@ function GmailSyncSettings({ config, onSave, syncStatus }) {
           {saved ? 'Saved' : 'Save Changes'}
         </button>
       </div>
-
-     
     </div>
   );
 }

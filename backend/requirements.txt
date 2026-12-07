@@ -12,9 +12,10 @@ python-multipart==0.0.12
 email-validator==2.2.0
 beautifulsoup4==4.12.3
 lxml==5.3.0
-groq==0.11.0
+groq>=0.13.0
 python-dateutil
 psycopg2-binary
+httpx<0.28.0
 
 apscheduler==3.10.4
 

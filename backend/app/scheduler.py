@@ -23,9 +23,9 @@ sync_history = {
 
 
 async def scheduled_sync():
-    """Scheduled sync job that runs automatically"""
+    """Scheduled sync job that runs automatically for all users"""
     try:
-        logger.info("Starting scheduled sync...")
+        logger.info("Starting scheduled sync for all users...")
         sync_history["last_sync_status"] = "running"
         sync_history["last_sync_message"] = "Sync in progress..."
 
@@ -33,23 +33,46 @@ async def scheduled_sync():
         days_back = int(os.getenv("SYNC_DAYS_BACK", "7"))
         max_results = int(os.getenv("SYNC_MAX_RESULTS", "100"))
 
-        # Create email processor and sync
-        processor = EmailProcessor()
-        result = await processor.fetch_and_analyze_emails(
-            days_back=days_back,
-            max_results=max_results,
-            batch_size=5
-        )
+        # Get all users with Gmail tokens
+        from app.models import User, GmailToken
+        from app.database import SessionLocal
 
-        # Update sync history
-        sync_history["last_sync"] = datetime.now()
-        sync_history["last_sync_status"] = "success"
-        sync_history["last_sync_message"] = (
-            f"Synced {result.get('total_emails', 0)} emails, "
-            f"found {result.get('job_applications_found', 0)} job applications"
-        )
+        db = SessionLocal()
+        try:
+            users_with_tokens = db.query(User).join(GmailToken).all()
+            logger.info(f"Found {len(users_with_tokens)} users with Gmail tokens")
 
-        logger.info(f"Scheduled sync completed: {sync_history['last_sync_message']}")
+            total_emails = 0
+            total_applications = 0
+
+            for user in users_with_tokens:
+                logger.info(f"Syncing for user: {user.email}")
+                try:
+                    # Create email processor with user_id and db session
+                    processor = EmailProcessor(user_id=user.id, db=db)
+                    result = await processor.fetch_and_analyze_emails(
+                        days_back=days_back,
+                        max_results=max_results,
+                        batch_size=5
+                    )
+                    total_emails += result.get('total_emails', 0)
+                    total_applications += result.get('job_applications_found', 0)
+                    logger.info(f"User {user.email}: {result.get('total_emails', 0)} emails, {result.get('job_applications_found', 0)} applications")
+                except Exception as e:
+                    logger.error(f"Failed to sync for user {user.email}: {e}")
+
+            # Update sync history
+            sync_history["last_sync"] = datetime.now()
+            sync_history["last_sync_status"] = "success"
+            sync_history["last_sync_message"] = (
+                f"Synced {total_emails} emails across {len(users_with_tokens)} users, "
+                f"found {total_applications} job applications"
+            )
+
+            logger.info(f"Scheduled sync completed: {sync_history['last_sync_message']}")
+
+        finally:
+            db.close()
 
     except Exception as e:
         logger.error(f"Scheduled sync failed: {e}")
