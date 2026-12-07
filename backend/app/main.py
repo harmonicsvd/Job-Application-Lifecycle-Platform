@@ -24,9 +24,16 @@ app.add_middleware(SessionMiddleware, secret_key=os.getenv("SECRET_KEY"))
 
 # CORS configuration - allow multiple origins from environment variable
 frontend_origins = os.getenv("FRONTEND_URL", "http://localhost:5173").split(",")
+# Add Railway testing URLs if not already present
+allowed_origins = list(set(frontend_origins + [
+    "https://sniff-testing.up.railway.app",
+    "https://sniff.up.railway.app",
+    "http://localhost:5173",
+    "http://localhost:5174"
+]))
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=frontend_origins,
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
