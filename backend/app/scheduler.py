@@ -51,19 +51,149 @@ async def scheduled_sync():
 
             for user in users_with_tokens:
                 logger.info(f"Syncing for user: {user.email}")
+                user_saved_count = 0
                 try:
                     # Create email processor with user_id and db session
                     processor = EmailProcessor(user_id=user.id, db=db)
-                    result = await processor.fetch_and_analyze_emails(
-                        days_back=days_back,
-                        max_results=max_results,
-                        batch_size=5
+
+                    # Get already processed Gmail message IDs for this user
+                    from app.models import JobApplication
+                    processed_message_ids = set(
+                        row.gmail_message_id for row in
+                        db.query(JobApplication.gmail_message_id)
+                        .filter(JobApplication.user_id == user.id)
+                        .filter(JobApplication.gmail_message_id.isnot(None))
+                        .all()
                     )
-                    total_emails += len(result)
-                    total_applications += len([r for r in result if r['analysis'].is_job_related])
-                    logger.info(f"User {user.email}: {len(result)} emails processed, {len([r for r in result if r['analysis'].is_job_related])} job applications found")
+                    logger.info(f"User {user.email}: Found {len(processed_message_ids)} already processed message IDs")
+
+                    # Fetch and analyze emails, filter for job applications only
+                    job_emails = await processor.get_job_applications_only(days_back=days_back, max_results=max_results, batch_size=5)
+                    logger.info(f"User {user.email}: Found {len(job_emails)} job-related emails")
+
+                    from app.schemas_ai import EmailType
+                    from app.models import JobStatus
+                    from dateutil import parser as dateutil_parser
+
+                    for item in job_emails:
+                        email = item['email']
+                        analysis = item['analysis']
+
+                        # Skip if already processed this Gmail message
+                        if email['id'] in processed_message_ids:
+                            logger.info(f"Skipping already processed message: {email['subject'][:50]}...")
+                            continue
+
+                        # Skip if not a real application (job ads, etc.)
+                        if analysis.email_type in ['other_job_related', 'not_job_related']:
+                            logger.info(f"Skipping (job ad): {email['subject'][:50]}...")
+                            continue
+
+                        # Check if this company already has an application for THIS USER
+                        existing = db.query(JobApplication).filter(
+                            JobApplication.company == analysis.company_name,
+                            JobApplication.email_subject == email['subject'],
+                            JobApplication.user_id == user.id
+                        ).first()
+
+                        # Convert application date if available
+                        app_date = analysis.application_date
+                        if not app_date:
+                            try:
+                                email_date_str = email['date']
+                                app_date = dateutil_parser.parse(email_date_str)
+                            except:
+                                app_date = None
+
+                        if existing:
+                            # Update existing application with new status
+                            status_mapping = {
+                                'Applied': JobStatus.APPLIED,
+                                'Interviewing': JobStatus.INTERVIEWING,
+                                'Offer': JobStatus.OFFER,
+                                'Rejected': JobStatus.REJECTED,
+                                'Withdrawn': JobStatus.WITHDRAWN
+                            }
+
+                            if analysis.application_status:
+                                new_status = status_mapping.get(analysis.application_status.value, existing.status)
+                            else:
+                                email_type_mapping = {
+                                    EmailType.APPLICATION_CONFIRMATION: JobStatus.APPLIED,
+                                    EmailType.INTERVIEW_INVITATION: JobStatus.INTERVIEWING,
+                                    EmailType.REJECTION: JobStatus.REJECTED,
+                                    EmailType.OFFER: JobStatus.OFFER,
+                                    EmailType.FOLLOW_UP: JobStatus.APPLIED,
+                                }
+                                new_status = email_type_mapping.get(analysis.email_type, existing.status)
+
+                            status_hierarchy = {
+                                JobStatus.APPLIED: 1,
+                                JobStatus.INTERVIEWING: 2,
+                                JobStatus.OFFER: 3,
+                                JobStatus.REJECTED: 4,
+                                JobStatus.WITHDRAWN: 5
+                            }
+
+                            if status_hierarchy.get(new_status, 0) >= status_hierarchy.get(existing.status, 0):
+                                existing.status = new_status
+                                existing.notes = f"AI analysis: {analysis.reasoning}"
+                                existing.updated_at = datetime.now()
+                                db.commit()
+                                db.refresh(existing)
+                                user_saved_count += 1
+                                logger.info(f"Updated existing application: {analysis.company_name} - {new_status}")
+                            continue
+
+                        # Create new job application
+                        status_mapping = {
+                            'Applied': JobStatus.APPLIED,
+                            'Interviewing': JobStatus.INTERVIEWING,
+                            'Offer': JobStatus.OFFER,
+                            'Rejected': JobStatus.REJECTED,
+                            'Withdrawn': JobStatus.WITHDRAWN
+                        }
+
+                        if analysis.application_status:
+                            status = status_mapping.get(analysis.application_status.value, JobStatus.APPLIED)
+                        else:
+                            email_type_mapping = {
+                                EmailType.APPLICATION_CONFIRMATION: JobStatus.APPLIED,
+                                EmailType.INTERVIEW_INVITATION: JobStatus.INTERVIEWING,
+                                EmailType.REJECTION: JobStatus.REJECTED,
+                                EmailType.OFFER: JobStatus.OFFER,
+                                EmailType.FOLLOW_UP: JobStatus.APPLIED,
+                            }
+                            status = email_type_mapping.get(analysis.email_type, JobStatus.APPLIED)
+
+                        new_application = JobApplication(
+                            user_id=user.id,
+                            gmail_message_id=email['id'],
+                            company=analysis.company_name or "Unknown",
+                            role=analysis.job_title or "Unknown",
+                            status=status,
+                            application_date=app_date,
+                            email_subject=email['subject'],
+                            email_sender=email['sender'],
+                            notes=f"AI analysis: {analysis.reasoning}"
+                        )
+
+                        db.add(new_application)
+                        db.commit()
+                        db.refresh(new_application)
+                        user_saved_count += 1
+                        logger.info(f"Saved new application: {analysis.company_name} - {analysis.job_title}")
+
+                    total_emails += len(job_emails)
+                    total_applications += user_saved_count
+                    logger.info(f"User {user.email}: {len(job_emails)} job-related emails, {user_saved_count} applications saved")
                 except Exception as e:
                     logger.error(f"Failed to sync for user {user.email}: {e}")
+                    # Commit any partial results before error
+                    try:
+                        db.commit()
+                    except:
+                        pass
 
             # Update sync history
             sync_history["last_sync"] = datetime.now()
