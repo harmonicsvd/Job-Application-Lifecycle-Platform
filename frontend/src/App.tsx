@@ -7,6 +7,7 @@ import AddApplicationModal from './components/AddApplicationModal';
 import { useAuth } from './contexts/AuthContext';
 import StoryScene from './components/StoryScene';
 import toast from 'react-hot-toast';
+import { normalizeError, getToastConfig } from './utils/errorHandler';
 
 function App() {
   const { user, loading: authLoading } = useAuth();
@@ -148,86 +149,31 @@ function App() {
         duration: 5000,
       });
 
-    } 
+    }
     catch (error) {
       console.error('Sync failed:', error);
-      console.error('Error status:', (error as any).response?.status);
-      console.error('Error data:', (error as any).response?.data);
 
-      const errorType = (error as any).response?.data?.error_type;
-      const savedApplications = (error as any).response?.data?.applications || [];
-      const savedCount = (error as any).response?.data?.saved_count || 0;
+      // Normalize the error using our utility
+      const normalizedError = normalizeError(error as any) as any;
 
       // If we got partial results, update the jobs list
-      if (savedApplications.length > 0) {
+      if (normalizedError.applications?.length > 0) {
         await fetchJobs();
       }
 
-      if (errorType === 'gmail_quota_exceeded') {
-        if (savedCount > 0) {
-          toast.success(`Processed ${savedCount} emails before hitting quota. Wait a few minutes and try again.`, {
-            id: 'gmail-quota-partial',
-            duration: 10000,
-          });
-        } else {
-          toast.error('Gmail quota exceeded. Wait a few minutes and try again.', {
-            id: 'gmail-quota-error',
-            duration: 10000,
-          });
-        }
+      // Get toast configuration
+      const toastConfig = getToastConfig(normalizedError) as any;
 
-      } else if (errorType === 'groq_quota_exceeded') {
-        const errorSubtype = (error as any).response?.data?.error_subtype;
-        console.log('Groq quota exceeded, subtype:', errorSubtype, 'savedCount:', savedCount);
-
-        if (savedCount > 0) {
-          if (errorSubtype === 'tpm') {
-            toast.success(`Processed ${savedCount} emails. Rate limit reached. Wait a moment and try again.`, {
-              id: 'groq-tpm-partial',
-              duration: 10000,
-            });
-          } else if (errorSubtype === 'tpd') {
-            toast.success(`Processed ${savedCount} emails. Daily quota exceeded. Wait for reset or change API key.`, {
-              id: 'groq-tpd-partial',
-              duration: Infinity,
-            });
-          } else {
-            toast.success(`Processed ${savedCount} emails before hitting quota. Change your API key or wait for the quota to reset.`, {
-              id: 'groq-partial',
-              duration: 10000,
-            });
-          }
-        } else {
-          if (errorSubtype === 'tpm') {
-            console.log('Showing TPM error toast');
-            toast.error('Rate limit reached. Wait a moment and try again.', {
-              id: 'groq-tpm-error',
-              duration: 10000,
-            });
-          } else if (errorSubtype === 'tpd') {
-            console.log('Showing TPD error toast');
-            toast.error('Daily quota exceeded. Wait for reset or change API key.', {
-              id: 'groq-tpd-error',
-              duration: Infinity,
-            });
-          } else {
-            console.log('Showing general Groq error toast');
-            toast.error('Groq quota exceeded. Change your API key or wait for the quota to reset.', {
-              id: 'groq-error',
-              duration: 10000,
-            });
-          }
-        }
-
+      // Show the toast
+      if (toastConfig.type === 'success') {
+        toast.success(toastConfig.message, {
+          id: toastConfig.id,
+          duration: toastConfig.duration,
+        });
       } else {
-        // Fallback: show the actual error message from backend if available
-        const errorMessage = (error as any).response?.data?.message || (error as any).response?.data?.detail || 'Sync failed. Please try again.';
-        // Ensure errorMessage is a string, not an object
-        const messageString = typeof errorMessage === 'string' ? errorMessage : 'Sync failed. Please try again.';
-        toast.error(messageString, {
-          id: 'gmail-sync-error',
-          duration: Infinity,
-          icon: null,
+        toast.error(toastConfig.message, {
+          id: toastConfig.id,
+          duration: toastConfig.duration,
         });
       }
 
@@ -242,6 +188,8 @@ function App() {
       await fetchJobs();
     } catch (error) {
       console.error('Error updating status:', error as any);
+      const normalizedError = normalizeError(error as any) as any;
+      toast.error(normalizedError.message || 'Failed to update status. Please try again.');
     }
   };
 
@@ -253,12 +201,15 @@ function App() {
 
   const handleDelete = async (id) => {
     if (!confirm('Are you sure you want to delete this application?')) return;
-    
+
     try {
       await jobsApi.deleteJob(id);
       await fetchJobs();
+      toast.success('Application deleted successfully');
     } catch (error) {
       console.error('Error deleting job:', error as any);
+      const normalizedError = normalizeError(error as any) as any;
+      toast.error(normalizedError.message || 'Failed to delete application. Please try again.');
     }
   };
 
@@ -266,8 +217,11 @@ function App() {
     try {
       await jobsApi.createJob(jobData);
       await fetchJobs();
+      toast.success('Application added successfully');
     } catch (error) {
       console.error('Error adding application:', error as any);
+      const normalizedError = normalizeError(error as any) as any;
+      toast.error(normalizedError.message || 'Failed to add application. Please try again.');
     }
   };
 

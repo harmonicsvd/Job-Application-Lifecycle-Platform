@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { normalizeError } from '../utils/errorHandler';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
@@ -8,36 +9,51 @@ const getAuthHeaders = () => {
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
+// Create axios instance
+const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+});
+
+// Add response interceptor to normalize errors
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    // Normalize the error but still reject with the original error
+    // The calling code can use normalizeError() to get the normalized version
+    return Promise.reject(error);
+  }
+);
+
 export const jobsApi = {
   // Get all job applications
   getAllJobs: async () => {
-    const response = await axios.get(`${API_BASE_URL}/api/jobs`, {
+    const response = await apiClient.get('/api/jobs', {
       headers: getAuthHeaders()
     });
     return response.data;
   },
- 
+
   // Sync Gmail
   syncGmail: async (daysBack = 7, maxResults = 50) => {
-    const response = await axios.post(
-      `${API_BASE_URL}/api/gmail/sync?days_back=${daysBack}&max_results=${maxResults}`,
+    const response = await apiClient.post(
+      `/api/gmail/sync?days_back=${daysBack}&max_results=${maxResults}`,
       {},
       { headers: getAuthHeaders() }
     );
     return response.data;
   },
- 
+
   // Get sync status
   getSyncStatus: async () => {
-    const response = await axios.get(`${API_BASE_URL}/api/jobs/sync-status`, {
+    const response = await apiClient.get('/api/jobs/sync-status', {
       headers: getAuthHeaders()
     });
     return response.data;
   },
- 
+
   // Update job status (uses PATCH)
   updateJobStatus: async (id, status) => {
-    const response = await axios.patch(`${API_BASE_URL}/api/jobs/${id}`, 
+    const response = await apiClient.patch(`/api/jobs/${id}`,
       { status },
       { headers: getAuthHeaders() }
     );
@@ -46,7 +62,7 @@ export const jobsApi = {
 
   // Delete job application
   deleteJob: async (id) => {
-    const response = await axios.delete(`${API_BASE_URL}/api/jobs/${id}`, {
+    const response = await apiClient.delete(`/api/jobs/${id}`, {
       headers: getAuthHeaders()
     });
     return response.data;
@@ -54,7 +70,7 @@ export const jobsApi = {
 
   // Create new job application
   createJob: async (jobData) => {
-    const response = await axios.post(`${API_BASE_URL}/api/jobs/`, jobData, {
+    const response = await apiClient.post('/api/jobs/', jobData, {
       headers: getAuthHeaders()
     });
     return response.data;
@@ -62,7 +78,7 @@ export const jobsApi = {
 
   // Get current user
   getMe: async () => {
-    const response = await axios.get(`${API_BASE_URL}/api/auth/me`, {
+    const response = await apiClient.get('/api/auth/me', {
       headers: getAuthHeaders()
     });
     return response.data;
