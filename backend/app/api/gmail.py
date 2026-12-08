@@ -14,7 +14,7 @@ from app.models import User
 router = APIRouter(prefix="/api/gmail", tags=["gmail"])
 
 @router.post("/sync", response_model=List[JobApplicationResponse])
-def sync_gmail_emails(
+async def sync_gmail_emails(
     days_back: int = 7,
     max_results: int = 50,
     batch_size: int = 5,
@@ -41,7 +41,7 @@ def sync_gmail_emails(
         print(f"Found {len(processed_message_ids)} already processed message IDs")
 
         # Fetch and analyze emails, filter for job applications only
-        job_emails = processor.get_job_applications_only(days_back=days_back, max_results=max_results, batch_size=batch_size)
+        job_emails = await processor.get_job_applications_only(days_back=days_back, max_results=max_results, batch_size=batch_size)
         print(f"Found {len(job_emails)} job-related emails")
 
         for item in job_emails:
