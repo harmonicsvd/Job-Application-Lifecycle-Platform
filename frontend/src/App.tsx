@@ -98,7 +98,9 @@ function App() {
         setSyncStatus(status);
         previousSyncStatusRef.current = status;
       } catch (error) {
-        console.error('Error fetching sync status:', error as any);
+        if (import.meta.env.DEV) {
+          console.error('Error fetching sync status:', error as any);
+        }
       }
     };
     fetchSyncStatus();
@@ -181,7 +183,9 @@ function App() {
 
     }
     catch (error) {
-      console.error('Sync failed:', error);
+      if (import.meta.env.DEV) {
+        console.error('Sync failed:', error);
+      }
 
       // Normalize the error using our utility
       const normalizedError = normalizeError(error as any) as any;
@@ -217,7 +221,9 @@ function App() {
       await jobsApi.updateJobStatus(id, newStatus);
       await fetchJobs();
     } catch (error) {
-      console.error('Error updating status:', error as any);
+      if (import.meta.env.DEV) {
+        console.error('Error updating status:', error as any);
+      }
       const normalizedError = normalizeError(error as any) as any;
       toast.error(normalizedError.message || 'Failed to update status. Please try again.');
     }
@@ -237,7 +243,9 @@ function App() {
       await fetchJobs();
       toast.success('Application deleted successfully');
     } catch (error) {
-      console.error('Error deleting job:', error as any);
+      if (import.meta.env.DEV) {
+        console.error('Error deleting job:', error as any);
+      }
       const normalizedError = normalizeError(error as any) as any;
       toast.error(normalizedError.message || 'Failed to delete application. Please try again.');
     }
@@ -249,7 +257,9 @@ function App() {
       await fetchJobs();
       toast.success('Application added successfully');
     } catch (error) {
-      console.error('Error adding application:', error as any);
+      if (import.meta.env.DEV) {
+        console.error('Error adding application:', error as any);
+      }
       const normalizedError = normalizeError(error as any) as any;
       toast.error(normalizedError.message || 'Failed to add application. Please try again.');
     }
