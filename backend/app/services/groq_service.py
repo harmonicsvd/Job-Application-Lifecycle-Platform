@@ -1,4 +1,5 @@
 import os
+import time
 from groq import Groq
 from typing import Optional, List, Dict
 from app.services.ai_service import AIServiceBase
@@ -166,76 +167,106 @@ IMPORTANT:
     ) -> List[EmailAnalysisResult]:
         """
         Analyze multiple emails in batches to reduce API calls
-        
+
         Args:
             emails: List of email dicts with 'subject', 'sender', 'body', 'date'
             batch_size: Number of emails to analyze per API call
-        
+
         Returns:
             List of EmailAnalysisResult
         """
         results = []
-        
+
         # Process in batches
         for i in range(0, len(emails), batch_size):
             batch = emails[i:i + batch_size]
             print(f"[Groq] Processing batch {i//batch_size + 1}/{(len(emails) + batch_size - 1)//batch_size} ({len(batch)} emails)")
-            
-            try:
-                # Build batch prompt
-                batch_prompt = self._build_batch_prompt(batch)
-                
-                # Call Groq API
-                response = self.client.chat.completions.create(
-                    model=self.model,
-                    messages=[
-                        {
-                            "role": "system",
-                            "content": "You are an expert at analyzing job application emails. Extract information accurately and return ONLY valid JSON. Return null for any missing information."
-                        },
-                        {
-                            "role": "user",
-                            "content": batch_prompt
-                        }
-                    ],
-                    response_format={"type": "json_object"},
-                    temperature=0.1
-                )
-                
-                # Parse the response
-                result_text = response.choices[0].message.content
-                import json
-                result_dict = json.loads(result_text)
-                
-                # Validate each result
-                if "results" in result_dict:
-                    for item in result_dict["results"]:
-                        results.append(EmailAnalysisResult(**item))
-                else:
-                    # Fallback: single result
-                    results.append(EmailAnalysisResult(**result_dict))
-                    
-            except Exception as e:
-                print(f"[Groq] Batch analysis error: {e}")
-                error_str = str(e)
-                # Re-raise quota errors so they propagate to the sync endpoint
-                if "Rate limit reached" in error_str or "429" in error_str:
-                    raise e
-                # Return safe defaults for other errors
-                for email in batch:
-                    results.append(EmailAnalysisResult(
-                        is_job_related=False,
-                        email_type=None,
-                        company_name=None,
-                        job_title=None,
-                        application_date=None,
-                        interview_date=None,
-                        application_status=None,
-                        requires_review=True,
-                        confidence_score=0.0,
-                        reasoning=f"Batch analysis error: {str(e)}"
-                    ))
-        
+
+            # Retry logic for TPM errors with exponential backoff
+            max_retries = 3
+            retry_count = 0
+            success = False
+
+            while retry_count < max_retries and not success:
+                try:
+                    # Build batch prompt
+                    batch_prompt = self._build_batch_prompt(batch)
+
+                    # Call Groq API
+                    response = self.client.chat.completions.create(
+                        model=self.model,
+                        messages=[
+                            {
+                                "role": "system",
+                                "content": "You are an expert at analyzing job application emails. Extract information accurately and return ONLY valid JSON. Return null for any missing information."
+                            },
+                            {
+                                "role": "user",
+                                "content": batch_prompt
+                            }
+                        ],
+                        response_format={"type": "json_object"},
+                        temperature=0.1
+                    )
+
+                    # Parse the response
+                    result_text = response.choices[0].message.content
+                    import json
+                    result_dict = json.loads(result_text)
+
+                    # Validate each result
+                    if "results" in result_dict:
+                        for item in result_dict["results"]:
+                            results.append(EmailAnalysisResult(**item))
+                    else:
+                        # Fallback: single result
+                        results.append(EmailAnalysisResult(**result_dict))
+
+                    success = True
+
+                except Exception as e:
+                    print(f"[Groq] Batch analysis error: {e}")
+                    error_str = str(e)
+
+                    # Check if it's a TPM error (tokens per minute)
+                    if "tokens per minute" in error_str or "TPM" in error_str:
+                        if retry_count < max_retries - 1:
+                            # Exponential backoff: 1s, 2s, 4s
+                            wait_time = 2 ** retry_count
+                            print(f"[Groq] TPM rate limit hit. Waiting {wait_time}s before retry (attempt {retry_count + 1}/{max_retries})")
+                            time.sleep(wait_time)
+                            retry_count += 1
+                            continue
+                        else:
+                            # Max retries reached, raise the error
+                            print(f"[Groq] Max retries reached for TPM error, giving up")
+                            raise e
+                    # Check if it's a TPD error (tokens per day) - don't retry
+                    elif "tokens per day" in error_str or "TPD" in error_str:
+                        print(f"[Groq] TPD quota exceeded, cannot retry")
+                        raise e
+                    # Other quota errors - don't retry
+                    elif "Rate limit reached" in error_str or "429" in error_str:
+                        print(f"[Groq] Other rate limit error, re-raising")
+                        raise e
+                    # Other errors - return safe defaults
+                    else:
+                        print(f"[Groq] Non-quota error, returning safe defaults")
+                        for email in batch:
+                            results.append(EmailAnalysisResult(
+                                is_job_related=False,
+                                email_type=None,
+                                company_name=None,
+                                job_title=None,
+                                application_date=None,
+                                interview_date=None,
+                                application_status=None,
+                                requires_review=True,
+                                confidence_score=0.0,
+                                reasoning=f"Batch analysis error: {str(e)}"
+                            ))
+                        success = True
+
         return results
 
     def _build_batch_prompt(self, emails: List[Dict[str, str]]) -> str:
