@@ -68,7 +68,19 @@ async def sync_gmail_emails(
                 JobApplication.user_id == current_user.id  # Filter by user
             ).first()
 
-            print(f"  -> Checking for existing company: '{analysis.company_name}', found: {existing is not None}")
+            print(f"  -> Checking for existing (company + subject): '{analysis.company_name}', found: {existing is not None}")
+
+            # If no exact match, check if there's only ONE application for this company
+            # and the new email doesn't have a role (likely a status update email)
+            if not existing and (not analysis.job_title or analysis.job_title == "Unknown"):
+                company_apps = db.query(JobApplication).filter(
+                    JobApplication.company == analysis.company_name,
+                    JobApplication.user_id == current_user.id
+                ).all()
+
+                if len(company_apps) == 1:
+                    existing = company_apps[0]
+                    print(f"  -> Found single existing application for company, using: {existing.role}")
             # Create new job application
             # Convert application date if available
             app_date = analysis.application_date
@@ -124,6 +136,9 @@ async def sync_gmail_emails(
                     existing.status = new_status
                     existing.notes = f"AI analysis: {analysis.reasoning}"
                     existing.updated_at = datetime.now()
+                    # Update application_date if the new email has a more recent date
+                    if app_date and (not existing.application_date or app_date > existing.application_date):
+                        existing.application_date = app_date
                     db.commit()
                     db.refresh(existing)
                     saved_applications.append(existing)

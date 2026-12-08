@@ -102,6 +102,20 @@ async def scheduled_sync():
                             JobApplication.user_id == user.id
                         ).first()
 
+                        logger.info(f"  -> Checking for existing (company + subject): '{analysis.company_name}', found: {existing is not None}")
+
+                        # If no exact match, check if there's only ONE application for this company
+                        # and the new email doesn't have a role (likely a status update email)
+                        if not existing and (not analysis.job_title or analysis.job_title == "Unknown"):
+                            company_apps = db.query(JobApplication).filter(
+                                JobApplication.company == analysis.company_name,
+                                JobApplication.user_id == user.id
+                            ).all()
+
+                            if len(company_apps) == 1:
+                                existing = company_apps[0]
+                                logger.info(f"  -> Found single existing application for company, using: {existing.role}")
+
                         # Convert application date if available
                         app_date = analysis.application_date
                         if not app_date:
@@ -145,6 +159,9 @@ async def scheduled_sync():
                                 existing.status = new_status
                                 existing.notes = f"AI analysis: {analysis.reasoning}"
                                 existing.updated_at = datetime.now()
+                                # Update application_date if the new email has a more recent date
+                                if app_date and (not existing.application_date or app_date > existing.application_date):
+                                    existing.application_date = app_date
                                 db.commit()
                                 db.refresh(existing)
                                 user_saved_count += 1
