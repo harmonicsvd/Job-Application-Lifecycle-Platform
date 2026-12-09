@@ -123,8 +123,6 @@ createRoot(document.getElementById('root')!).render(
               </ToastBar>
             )}
           </Toaster>
-
-        </AuthProvider>
       </GoogleVerificationWrapper>
     </BrowserRouter>
   </StrictMode>
