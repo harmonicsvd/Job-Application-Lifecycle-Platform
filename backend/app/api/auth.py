@@ -6,6 +6,7 @@ from starlette.responses import RedirectResponse
 from app.database import get_db
 from app.models import User, GmailToken
 from app.auth import create_access_token, get_current_user
+from app.utils.encryption import encrypt_gmail_token
 from datetime import datetime, timedelta, timezone
 import os
 
@@ -72,7 +73,9 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
             gmail_token = GmailToken(
                 user_id=user.id,
                 access_token=token.get('access_token'),
-                refresh_token=token.get('refresh_token') or '',  # Handle None
+                refresh_token=token.get('refresh_token') or '',
+                encrypted_access_token=encrypt_gmail_token(token.get('access_token')),
+                encrypted_refresh_token=encrypt_gmail_token(token.get('refresh_token') or ''),
                 token_uri='https://oauth2.googleapis.com/token',
                 client_id=os.getenv("GOOGLE_CLIENT_ID"),
                 client_secret=os.getenv("GOOGLE_CLIENT_SECRET"),
@@ -84,9 +87,11 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
         else:
             # Update existing token with new values
             gmail_token.access_token = token.get('access_token')
+            gmail_token.encrypted_access_token = encrypt_gmail_token(token.get('access_token'))
             # Only update refresh_token if we got a new one (it's only sent on first consent)
             if token.get('refresh_token'):
                 gmail_token.refresh_token = token.get('refresh_token')
+                gmail_token.encrypted_refresh_token = encrypt_gmail_token(token.get('refresh_token'))
             gmail_token.expires_at = datetime.now(timezone.utc) + timedelta(seconds=token.get('expires_in', 3600))
             db.commit()
         
