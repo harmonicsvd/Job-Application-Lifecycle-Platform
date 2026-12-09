@@ -1,9 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, useLocation } from 'react-router-dom';
+import { BrowserRouter, useLocation, Routes, Route } from 'react-router-dom';
 import './index.css';
 import App from './App.tsx';
 import { AuthProvider } from './contexts/AuthContext';
+import PrivacyPolicy from './components/PrivacyPolicy';
+import SecurityPage from './components/SecurityPage';
+import TermsOfService from './components/TermsOfService';
 import { Toaster, ToastBar, toast } from 'react-hot-toast';
 import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 
@@ -28,7 +31,12 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <GoogleVerificationWrapper>
         <AuthProvider>
-          <App />
+          <Routes>
+            <Route path="/" element={<App />} />
+            <Route path="/privacy" element={<PrivacyPolicy />} />
+            <Route path="/security" element={<SecurityPage />} />
+            <Route path="/terms" element={<TermsOfService />} />
+          </Routes>
 
           <Toaster
             position="top-right"

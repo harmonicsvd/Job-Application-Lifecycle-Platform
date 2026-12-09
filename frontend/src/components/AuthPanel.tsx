@@ -50,6 +50,11 @@ export default function AuthPanel() {
       <p className="text-center text-xs text-[#5A6B64]">
         Google is the only sign-in method.
       </p>
+      <div className="mt-6 pt-6 border-t border-[#DDE2DA] flex justify-center gap-6 text-xs text-[#5A6B64]">
+        <a href="/privacy" className="hover:text-[#17231F] transition-colors">Privacy Policy</a>
+        <a href="/security" className="hover:text-[#17231F] transition-colors">Security</a>
+        <a href="/terms" className="hover:text-[#17231F] transition-colors">Terms of Service</a>
+      </div>
     </div>
   );
 }
