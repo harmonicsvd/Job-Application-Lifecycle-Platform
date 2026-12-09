@@ -32,7 +32,6 @@ async def request_access(request: AccessRequestCreate, db: Session = Depends(get
     new_request = AccessRequest(
         name=request.name,
         email=request.email,
-        reason=request.reason,
         status="pending"
     )
     
