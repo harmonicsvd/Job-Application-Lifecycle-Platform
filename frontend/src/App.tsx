@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
 import { jobsApi } from './api/jobs';
 import { RefreshCw, Trash2, ChevronDown } from 'lucide-react';
 import Navbar from './components/Navbar';
@@ -11,17 +10,7 @@ import toast from 'react-hot-toast';
 import { normalizeError, getToastConfig } from './utils/errorHandler';
 
 function App() {
-  const location = useLocation();
   const { user, loading: authLoading, hasGroqKey, setShowSetupModal } = useAuth();
-
-  // Serve Google verification HTML file if path matches
-  if (location.pathname === '/google0a69f00bdfbdd9af.html') {
-    return (
-      <div style={{ padding: '20px' }}>
-        google-site-verification: google0a69f00bdfbdd9af.html
-      </div>
-    );
-  }
 
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(false);
