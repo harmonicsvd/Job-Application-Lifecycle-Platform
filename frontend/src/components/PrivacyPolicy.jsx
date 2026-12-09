@@ -12,6 +12,11 @@ function PrivacyPolicy() {
           </p>
 
           <section>
+            <h2 className="text-2xl font-semibold text-[#17231F] mt-8 mb-4">What is SNIFF</h2>
+            <p>SNIFF is a job application lifecycle platform that automatically reads your Gmail, identifies genuine job application lifecycle emails (such as application confirmations, interview invitations, rejections, offers, and follow-ups), extracts company name, job title, application date, interview date, and status, and organizes them in a dashboard. SNIFF helps you track the entire lifecycle of your job applications—from the moment you apply through interviews, offers, rejections, and follow-ups—without manual data entry.</p>
+          </section>
+
+          <section>
             <h2 className="text-2xl font-semibold text-[#17231F] mt-8 mb-4">Who Operates SNIFF</h2>
             <p>SNIFF is a job application tracking platform developed and operated by an individual developer based in Germany. For privacy inquiries, please contact us through the contact information provided on our website.</p>
           </section>
