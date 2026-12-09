@@ -4,7 +4,7 @@ from pydantic import BaseModel, EmailStr
 from app.database import get_db
 from app.models import AccessRequest
 
-router = APIRouter()
+router = APIRouter(prefix="/api/access", tags=["access"])
 
 class AccessRequestCreate(BaseModel):
     name: str

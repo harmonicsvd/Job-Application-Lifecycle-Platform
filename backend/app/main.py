@@ -46,7 +46,7 @@ app.include_router(ai_router)
 app.include_router(gmail_router)
 app.include_router(auth_router)
 app.include_router(user_router)
-app.include_router(access_router, prefix="/api/access", tags=["access"])
+app.include_router(access_router)
 
 @app.get("/")
 def root():
