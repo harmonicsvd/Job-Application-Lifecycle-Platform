@@ -93,8 +93,8 @@ createRoot(document.getElementById('root')!).render(
                           : t.id.includes('network')
                           ? 'Network error'
                           : t.type === 'success'
-                          ? 'Sync complete'
-                          : 'Sync failed'}
+                          ? 'Success'
+                          : 'Error'}
                       </p>
 
                       {/* Notification description */}
