@@ -7,6 +7,7 @@ import {
   useRef,
   ReactNode
 } from 'react';
+import { useLocation } from 'react-router-dom';
 import axios from 'axios';
 import SetupModal from '../components/SetupModal';
 
@@ -53,6 +54,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   // Check if user has Groq API key configured
   const checkGroqKey = useCallback(async () => {
+    const location = window.location;
+    const publicPages = ['/privacy', '/security', '/terms'];
+    
+    // Don't check Groq key on public pages
+    if (publicPages.includes(location.pathname)) {
+      return;
+    }
+
     try {
       const response = await axios.get<{ has_key: boolean }>(`${API_BASE_URL}/api/user/has-groq-key`, {
         headers: getAuthHeaders()

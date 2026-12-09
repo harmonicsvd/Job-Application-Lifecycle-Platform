@@ -30,15 +30,18 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <GoogleVerificationWrapper>
-        <AuthProvider>
-          <Routes>
-            <Route path="/" element={<App />} />
-            <Route path="/privacy" element={<PrivacyPolicy />} />
-            <Route path="/security" element={<SecurityPage />} />
-            <Route path="/terms" element={<TermsOfService />} />
-          </Routes>
+        <Routes>
+          <Route path="/privacy" element={<PrivacyPolicy />} />
+          <Route path="/security" element={<SecurityPage />} />
+          <Route path="/terms" element={<TermsOfService />} />
+          <Route path="*" element={
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          } />
+        </Routes>
 
-          <Toaster
+        <Toaster
             position="top-right"
             toastOptions={{
               duration: 10000,
