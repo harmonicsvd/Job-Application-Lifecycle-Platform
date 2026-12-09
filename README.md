@@ -1,4 +1,4 @@
-# Job Application Tracker Platform
+# Job Application LifeCycle Platform
 
 🚧 **Work in Progress** 🚧
 

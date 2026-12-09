@@ -5,6 +5,7 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SceneArt } from "./SceneArt";
 import AuthPanel from "./AuthPanel";
+import LoginModal from "./LoginModal";
 import Wordmark from "./Wordmark";
 
 const DESKTOP_VIEWBOX = "0 0 1600 900";
@@ -113,6 +114,7 @@ export default function StoryScene() {
   const triggerRef = useRef<ScrollTrigger | null>(null);
   const [reduced, setReduced] = useState(false);
   const [mobile, setMobile] = useState(false);
+  const [showLoginModal, setShowLoginModal] = useState(false);
   const auth = useAuth() as any;
   const user = auth?.user;
   const navigate = useNavigate();
@@ -159,15 +161,15 @@ export default function StoryScene() {
   }, [reduced, mobile, user, navigate]);
 
   const goToAuth = () => {
-    // Direct to OAuth for top-right button (skip story)
-    handleDirectLogin();
+    // Open login modal for top-right button
+    setShowLoginModal(true);
   };
 
   return (
     <>
       <header className="fixed inset-x-0 top-0 z-30 flex items-center justify-end px-5 py-4 sm:px-10">
         <button
-          onClick={handleDirectLogin}
+          onClick={goToAuth}
           className="rounded-full border border-[#DDE2DA] bg-white px-5 py-2 text-sm font-medium text-[#17231F] transition-colors hover:border-[#226B54]"
         >
           Log in
@@ -220,6 +222,8 @@ export default function StoryScene() {
           <AuthPanel />
         </section>
       )}
+
+      <LoginModal isOpen={showLoginModal} onClose={() => setShowLoginModal(false)} />
     </>
   );
 }

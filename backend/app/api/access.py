@@ -9,13 +9,11 @@ router = APIRouter()
 class AccessRequestCreate(BaseModel):
     name: str
     email: EmailStr
-    reason: str = ""
 
 class AccessRequestResponse(BaseModel):
     id: int
     name: str
     email: str
-    reason: str
     status: str
     created_at: str
 
@@ -46,7 +44,6 @@ async def request_access(request: AccessRequestCreate, db: Session = Depends(get
         id=new_request.id,
         name=new_request.name,
         email=new_request.email,
-        reason=new_request.reason or "",
         status=new_request.status,
         created_at=new_request.created_at.isoformat()
     )
