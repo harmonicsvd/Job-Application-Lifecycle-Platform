@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 import time
 from sqlalchemy.orm import Session
 from app.models import GmailToken
+from app.utils.encryption import encrypt_gmail_token, decrypt_gmail_token
 
 # Load .env
 backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -41,9 +42,13 @@ class GmailService:
             raise Exception("No Gmail token found for user")
         
         from google.oauth2.credentials import Credentials
+        # Decrypt tokens before using
+        access_token = decrypt_gmail_token(gmail_token.encrypted_access_token) if gmail_token.encrypted_access_token else gmail_token.access_token
+        refresh_token = decrypt_gmail_token(gmail_token.encrypted_refresh_token) if gmail_token.encrypted_refresh_token else gmail_token.refresh_token
+        
         creds = Credentials(
-            token=gmail_token.access_token,
-            refresh_token=gmail_token.refresh_token,
+            token=access_token,
+            refresh_token=refresh_token,
             token_uri=gmail_token.token_uri,
             client_id=gmail_token.client_id,
             client_secret=gmail_token.client_secret,
@@ -54,7 +59,7 @@ class GmailService:
         if creds.expired and creds.refresh_token:
             creds.refresh(Request())
             # Update in database
-            gmail_token.access_token = creds.token
+            gmail_token.encrypted_access_token = encrypt_gmail_token(creds.token)
             gmail_token.expires_at = creds.expiry
             self.db.commit()
         

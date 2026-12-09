@@ -56,6 +56,8 @@ class GmailToken(Base):
     user_id = Column(Integer, nullable=False)  # Will add ForeignKey relationship later
     access_token = Column(Text, nullable=False)
     refresh_token = Column(Text, nullable=False)
+    encrypted_access_token = Column(Text, nullable=True)
+    encrypted_refresh_token = Column(Text, nullable=True)
     token_uri = Column(String(255), nullable=False)
     client_id = Column(String(255), nullable=False)
     client_secret = Column(String(255), nullable=False)
