@@ -10,7 +10,7 @@ import toast from 'react-hot-toast';
 import { normalizeError, getToastConfig } from './utils/errorHandler';
 
 function App() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, hasGroqKey, setShowSetupModal } = useAuth();
 
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -162,6 +162,16 @@ function App() {
   }
 
   const handleSync = async () => {
+    // Check if user has Groq key before syncing
+    if (!hasGroqKey) {
+      setShowSetupModal(true);
+      toast.error('Please add your Groq API key to sync emails', {
+        id: 'no-groq-key',
+        duration: Infinity,
+      });
+      return;
+    }
+
     try {
       setSyncing(true);
       const wasSettingsChanged = settingsChanged;

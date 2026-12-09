@@ -45,7 +45,7 @@ export default function SetupModal({ isOpen, onClose, onSave }: SetupModalProps)
         </div>
 
         <p className="text-gray-600 mb-4">
-          To use this platform, you need to provide your Groq API key.
+          To sync emails, you need to provide your Groq API key.
           Get your free API key from{' '}
           <a
             href="https://console.groq.com/keys"
@@ -55,6 +55,7 @@ export default function SetupModal({ isOpen, onClose, onSave }: SetupModalProps)
           >
             Groq Console
           </a>
+          {' '} (you can add it later in Settings)
         </p>
 
         <div className="mb-4">

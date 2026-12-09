@@ -28,6 +28,7 @@ interface AuthContextType {
   logout: () => void;
   hasGroqKey: boolean;
   saveGroqKey: (key: string) => Promise<void>;
+  setShowSetupModal: (show: boolean) => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -179,13 +180,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, logout, hasGroqKey, saveGroqKey }}
+      value={{ user, loading, login, logout, hasGroqKey, saveGroqKey, setShowSetupModal }}
     >
       {children}
       {showSetupModal && (
         <SetupModal
           isOpen={showSetupModal}
-          onClose={() => {}} // Can't close without saving
+          onClose={() => setShowSetupModal(false)}
           onSave={saveGroqKey}
         />
       )}
