@@ -65,3 +65,14 @@ class GmailToken(Base):
 
     def __repr__(self):
         return f"<GmailToken for user_id={self.user_id}>"
+
+
+class AccessRequest(Base):
+    __tablename__ = "access_requests"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(255), nullable=False)
+    email = Column(String(255), nullable=False, index=True)
+    reason = Column(Text, nullable=True)
+    status = Column(String(50), default="pending")  # pending, approved, rejected
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
