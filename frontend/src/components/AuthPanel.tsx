@@ -77,21 +77,21 @@ export default function AuthPanel() {
             placeholder="Your name"
             value={requestName}
             onChange={(e) => setRequestName(e.target.value)}
-            className="w-full rounded-full border border-[#DDE2DA] px-4 py-3 text-sm focus:outline-none focus:border-[#226B54]"
+            className="w-full rounded-full border border-[#DDE2DA] px-4 py-2.5 text-sm focus:outline-none focus:border-[#226B54]"
           />
           <input
             type="email"
             placeholder="Your email"
             value={requestEmail}
             onChange={(e) => setRequestEmail(e.target.value)}
-            className="w-full rounded-full border border-[#DDE2DA] px-4 py-3 text-sm focus:outline-none focus:border-[#226B54]"
+            className="w-full rounded-full border border-[#DDE2DA] px-4 py-2.5 text-sm focus:outline-none focus:border-[#226B54]"
           />
-          <textarea
-            placeholder="Why do you want to use SNIFF?"
+          <input
+            type="text"
+            placeholder="Why do you want to use SNIFF? (optional)"
             value={requestReason}
             onChange={(e) => setRequestReason(e.target.value)}
-            className="w-full rounded-2xl border border-[#DDE2DA] px-4 py-3 text-sm focus:outline-none focus:border-[#226B54]"
-            rows={3}
+            className="w-full rounded-full border border-[#DDE2DA] px-4 py-2.5 text-sm focus:outline-none focus:border-[#226B54]"
           />
           <button
             onClick={handleRequestAccess}
