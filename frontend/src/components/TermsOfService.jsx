@@ -21,7 +21,7 @@ function TermsOfService() {
           <section>
             <h2 className="text-2xl font-semibold text-[#17231F] mt-8 mb-4">Description of Service</h2>
             <p>
-              SNIFF is a job application tracking tool that helps you organize your job search. We provide features including Gmail integration, automatic job application extraction, and dashboard management.
+              SNIFF is a job application lifecycle platform that automatically reads your Gmail, identifies genuine job application lifecycle emails (such as application confirmations, interview invitations, rejections, offers, and follow-ups), extracts company name, job title, application date, interview date, and status, and organizes them in a dashboard. SNIFF helps you track the entire lifecycle of your job applications—from the moment you apply through interviews, offers, rejections, and follow-ups—without manual data entry. SNIFF does not find jobs for you; it only tracks applications you have already submitted.
             </p>
           </section>
 

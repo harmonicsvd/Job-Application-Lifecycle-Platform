@@ -12,6 +12,11 @@ function SecurityPage() {
           </p>
 
           <section>
+            <h2 className="text-2xl font-semibold text-[#17231F] mt-8 mb-4">What is SNIFF</h2>
+            <p>SNIFF is a job application lifecycle platform that automatically reads your Gmail, identifies genuine job application lifecycle emails (such as application confirmations, interview invitations, rejections, offers, and follow-ups), extracts company name, job title, application date, interview date, and status, and organizes them in a dashboard. SNIFF helps you track the entire lifecycle of your job applications—from the moment you apply through interviews, offers, rejections, and follow-ups—without manual data entry. SNIFF does not find jobs for you; it only tracks applications you have already submitted.</p>
+          </section>
+
+          <section>
             <h2 className="text-2xl font-semibold text-[#17231F] mt-8 mb-4">Authentication and Account Protection</h2>
             <p>SNIFF uses Google OAuth 2.0 for secure authentication. When you sign in, Google provides an access token that we use to authenticate your session. We do not store your Google password. Access tokens are managed as JSON Web Tokens (JWT) and are stored securely in your browser's local storage.</p>
             <p>Each user's job application records are strictly isolated by user ID. Database queries always include a user ID filter, ensuring you can only access your own data. We never expose other users' information to anyone.</p>
