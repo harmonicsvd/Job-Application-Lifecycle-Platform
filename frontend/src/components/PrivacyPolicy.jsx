@@ -82,7 +82,7 @@ function PrivacyPolicy() {
 
           <section>
             <h2 className="text-2xl font-semibold text-[#17231F] mt-8 mb-4">User Responsibilities</h2>
-            <p><strong>Important:</strong> SNIFF is designed to track job application emails. We strongly recommend that you only authorize Gmail access for job-related emails. If you choose to include personal or private emails in the synchronization process, the email content (subject, sender, first 1000 characters of body) will be sent to Groq for processing. Any data leakage on Groq's side is governed by Groq's data handling practices and terms of service.</p>
+            <p><strong>Important:</strong> SNIFF is designed to track job application emails. We strongly recommend that you use a job-related email account (such as an email address created specifically for job applications) when connecting Gmail. If you choose to include personal or private emails in the synchronization process, the email content (subject, sender, first 1000 characters of body) will be sent to Groq for processing. Any data leakage on Groq's side is governed by Groq's data handling practices and terms of service.</p>
           </section>
 
           <section>
