@@ -11,8 +11,8 @@ import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 function GoogleVerificationWrapper({ children }: { children: React.ReactNode }) {
   const location = useLocation();
 
-  // Serve Google verification HTML file if path matches
-  if (location.pathname === '/google0a69f00bdfbdd9af.html') {
+  // Serve Google verification HTML file if path matches (with or without .html extension)
+  if (location.pathname === '/google0a69f00bdfbdd9af.html' || location.pathname === '/google0a69f00bdfbdd9af') {
     return (
       <div style={{ padding: '20px' }}>
         google-site-verification: google0a69f00bdfbdd9af.html
