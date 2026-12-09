@@ -40,6 +40,10 @@ export default function AuthPanel() {
     <div id="auth" className="w-full max-w-[480px] rounded-3xl border border-[#DDE2DA] bg-white p-8 shadow-xl">
       <h2 className="mb-6 text-2xl font-semibold text-[#17231F]">Get early access</h2>
       
+      <p className="mb-6 text-sm text-[#5A6B64]">
+        Please use a job-related Gmail account for connecting to SNIFF.
+      </p>
+      
       <div className="space-y-3">
         <input
           type="text"
