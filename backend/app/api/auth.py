@@ -34,6 +34,17 @@ async def google_login(request: Request):
         prompt='select_account'  # Allow account selection, auto-login if already authorized
     )
 
+@router.get("/google/reauthorize")
+async def google_reauthorize(request: Request):
+    """Force consent screen to get refresh token - used when user has no refresh token"""
+    redirect_uri = os.getenv("GOOGLE_REDIRECT_URI")
+    return await oauth.google.authorize_redirect(
+        request,
+        redirect_uri,
+        access_type='offline',  # Force refresh token
+        prompt='consent'  # Force consent screen to get refresh token
+    )
+
 @router.get("/google/callback")
 async def google_callback(request: Request, db: Session = Depends(get_db)):
     try:
@@ -94,6 +105,11 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
                 gmail_token.encrypted_refresh_token = encrypt_gmail_token(token.get('refresh_token'))
             gmail_token.expires_at = datetime.now(timezone.utc) + timedelta(seconds=token.get('expires_in', 3600))
             db.commit()
+        
+        # Check if user has refresh token - if not, redirect to re-authorization
+        if not gmail_token.refresh_token:
+            frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip('/') + "/reauthorize"
+            return RedirectResponse(url=frontend_url)
         
         # Create JWT with 24 hour expiration
         from app.auth import ACCESS_TOKEN_EXPIRE_MINUTES

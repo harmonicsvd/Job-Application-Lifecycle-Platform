@@ -7,6 +7,7 @@ import { AuthProvider } from './contexts/AuthContext';
 import PrivacyPolicy from './components/PrivacyPolicy';
 import SecurityPage from './components/SecurityPage';
 import TermsOfService from './components/TermsOfService';
+import ReauthorizePage from './components/ReauthorizePage';
 import { Toaster, ToastBar, toast } from 'react-hot-toast';
 import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 
@@ -34,6 +35,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/privacy" element={<PrivacyPolicy />} />
           <Route path="/security" element={<SecurityPage />} />
           <Route path="/terms" element={<TermsOfService />} />
+          <Route path="/reauthorize" element={<ReauthorizePage />} />
           <Route path="*" element={
             <AuthProvider>
               <App />
