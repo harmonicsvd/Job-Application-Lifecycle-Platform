@@ -1,13 +1,15 @@
-import { Settings, LogOut } from 'lucide-react';
+import { Settings, LogOut, Shield } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import Wordmark from './Wordmark';
 
 interface NavbarProps {
   showSettings: boolean;
   onToggleSettings: () => void;
+  onAdminClick?: () => void;
+  currentView?: 'workspace' | 'admin';
 }
 
-function Navbar({ onToggleSettings }: NavbarProps) {
+function Navbar({ onToggleSettings, onAdminClick, currentView = 'workspace' }: NavbarProps) {
   const { user, logout } = useAuth();
 
   return (
@@ -17,6 +19,22 @@ function Navbar({ onToggleSettings }: NavbarProps) {
 
       {/* Right side */}
       <div className="flex items-center gap-4">
+        {/* Admin link */}
+        {user?.is_admin && (
+          <button
+            onClick={onAdminClick}
+            className={`inline-flex items-center gap-2 text-sm transition-colors ${
+              currentView === 'admin'
+                ? 'text-[#226B54] font-medium'
+                : 'text-[#17231F] hover:text-[#226B54]'
+            }`}
+            title="Admin Dashboard"
+          >
+            <Shield className="w-4 h-4" />
+            <span className="hidden sm:inline">Admin</span>
+          </button>
+        )}
+
         {/* User info */}
         {user && (
           <span className="text-sm text-[#17231F] hidden sm:block">

@@ -19,9 +19,10 @@ interface User {
   id: number;
   email: string;
   name?: string;
-  [key: string]: any;
+  picture?: string;
+  created_at?: string;
+  is_admin?: boolean;  
 }
-
 interface AuthContextType {
   user: User | null;
   loading: boolean;
