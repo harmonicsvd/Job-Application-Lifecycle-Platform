@@ -6,10 +6,10 @@ interface NavbarProps {
   showSettings: boolean;
   onToggleSettings: () => void;
   onAdminClick?: () => void;
-  currentView?: 'workspace' | 'admin';
+  isAdmin?: boolean;
 }
 
-function Navbar({ onToggleSettings, onAdminClick, currentView = 'workspace' }: NavbarProps) {
+function Navbar({ onToggleSettings, onAdminClick, isAdmin = false }: NavbarProps) {
   const { user, logout } = useAuth();
 
   return (
@@ -20,14 +20,10 @@ function Navbar({ onToggleSettings, onAdminClick, currentView = 'workspace' }: N
       {/* Right side */}
       <div className="flex items-center gap-4">
         {/* Admin link */}
-        {user?.is_admin && (
+        {isAdmin && (
           <button
             onClick={onAdminClick}
-            className={`inline-flex items-center gap-2 text-sm transition-colors ${
-              currentView === 'admin'
-                ? 'text-[#226B54] font-medium'
-                : 'text-[#17231F] hover:text-[#226B54]'
-            }`}
+            className="inline-flex items-center gap-2 text-sm text-[#17231F] hover:text-[#226B54] transition-colors"
             title="Admin Dashboard"
           >
             <Shield className="w-4 h-4" />
