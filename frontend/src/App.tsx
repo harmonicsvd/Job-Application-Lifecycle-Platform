@@ -4,6 +4,7 @@ import { RefreshCw, Trash2, ChevronDown } from 'lucide-react';
 import Navbar from './components/Navbar';
 import SettingsModal from './components/SettingsModal';
 import AddApplicationModal from './components/AddApplicationModal';
+import AdminDashboard from './components/AdminDashboard';
 import { useAuth } from './contexts/AuthContext';
 import StoryScene from './components/StoryScene';
 import toast from 'react-hot-toast';
@@ -26,6 +27,7 @@ function App() {
   });
   const [showAddModal, setShowAddModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [currentView, setCurrentView] = useState<'workspace' | 'admin'>('workspace');
 
   const [currentPage, setCurrentPage] = useState(1);
   const previousSyncStatusRef = useRef(null);
@@ -295,23 +297,26 @@ function App() {
       <Navbar
         showSettings={showSettings}
         onToggleSettings={() => setShowSettings(!showSettings)}
+        onAdminClick={() => setCurrentView(currentView === 'workspace' ? 'admin' : 'workspace')}
+        currentView={currentView}
       />
 
-      <div className="w-full px-6 md:px-12 lg:px-16 pt-24 pb-3">
-        {/* Workspace Header */}
-        <header className="mb-4 flex items-start justify-between gap-8">
-          {/* Left Group */}
-          <div className="flex-1">
-            <p className="text-xs font-medium text-[#5A6B64] uppercase tracking-widest mb-1">
-              OVERVIEW / 2026
-            </p>
-            <h1 className="text-5xl font-extrabold font-display text-[#17231F] mb-1 tracking-tight -ml-1.5">
-              Your Workspace<span className="text-[#A8C7A7]">.</span>
-            </h1>
-            <p className="text-lg text-[#5A6B64]">
-              A clearer view of your job search.
-            </p>
-          </div>
+      {currentView === 'workspace' ? (
+        <div className="w-full px-6 md:px-12 lg:px-16 pt-24 pb-3">
+          {/* Workspace Header */}
+          <header className="mb-4 flex items-start justify-between gap-8">
+            {/* Left Group */}
+            <div className="flex-1">
+              <p className="text-xs font-medium text-[#5A6B64] uppercase tracking-widest mb-1">
+                OVERVIEW / 2026
+              </p>
+              <h1 className="text-5xl font-extrabold font-display text-[#17231F] mb-1 tracking-tight -ml-1.5">
+                Your Workspace<span className="text-[#A8C7A7]">.</span>
+              </h1>
+              <p className="text-lg text-[#5A6B64]">
+                A clearer view of your job search.
+              </p>
+            </div>
           
           {/* Right Group - Sync */}
           <div className="flex flex-col items-end gap-3 min-w-[220px]">
@@ -547,8 +552,10 @@ function App() {
               </div>
             )}
           </div>
-        )}
-      </div>
+        </div>
+      ) : (
+        <AdminDashboard />
+      )}
       <SettingsModal 
   isOpen={showSettings} 
   onClose={() => setShowSettings(false)} 

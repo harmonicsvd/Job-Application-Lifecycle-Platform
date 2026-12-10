@@ -2,7 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, EmailStr
 from app.database import get_db
-from app.models import AccessRequest
+from app.models import User, AccessRequest
+from app.auth import get_current_user
 
 router = APIRouter(prefix="/api/access", tags=["access"])
 
@@ -46,3 +47,37 @@ async def request_access(request: AccessRequestCreate, db: Session = Depends(get
         status=new_request.status,
         created_at=new_request.created_at.isoformat()
     )
+
+@router.get("/requests")
+def get_all_requests(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Get all access requests (admin only)"""
+    if not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    requests = db.query(AccessRequest).order_by(AccessRequest.created_at.desc()).all()
+    return requests
+
+@router.patch("/requests/{request_id}")
+def update_request_status(
+    request_id: int,
+    status_data: dict,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Update access request status (admin only)"""
+    if not current_user.is_admin:
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    request = db.query(AccessRequest).filter(AccessRequest.id == request_id).first()
+    if not request:
+        raise HTTPException(status_code=404, detail="Request not found")
+    
+    new_status = status_data.get("status")
+    if new_status not in ["pending", "approved", "rejected"]:
+        raise HTTPException(status_code=400, detail="Invalid status")
+    
+    request.status = new_status
+    db.commit()
+    db.refresh(request)
+    
+    return request
