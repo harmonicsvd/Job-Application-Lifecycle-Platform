@@ -4,6 +4,7 @@ import { RefreshCw, Trash2, ChevronDown } from 'lucide-react';
 import Navbar from './components/Navbar';
 import SettingsModal from './components/SettingsModal';
 import AddApplicationModal from './components/AddApplicationModal';
+import AdminDashboard from './components/AdminDashboard';
 import { useAuth } from './contexts/AuthContext';
 import StoryScene from './components/StoryScene';
 import toast from 'react-hot-toast';
