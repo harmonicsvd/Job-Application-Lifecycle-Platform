@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
 from datetime import datetime
+from difflib import SequenceMatcher
 from app.services.email_processor import EmailProcessor
 from app.database import get_db
 from app.models import JobApplication, JobStatus
@@ -12,6 +13,30 @@ from app.auth import get_current_user
 from app.models import User
 
 router = APIRouter(prefix="/api/gmail", tags=["gmail"])
+
+def calculate_similarity(str1: str, str2: str) -> float:
+    """Calculate similarity between two strings (0-1 scale)"""
+    if not str1 or not str2:
+        return 0.0
+    return SequenceMatcher(None, str1.lower(), str2.lower()).ratio()
+
+def find_similar_application(company: str, role: str, user_id: int, db: Session):
+    """Find existing application with similar company and role"""
+    # Get all applications for this user
+    all_apps = db.query(JobApplication).filter(JobApplication.user_id == user_id).all()
+    
+    for app in all_apps:
+        # Role must be exact match or very similar (>90%)
+        role_similarity = calculate_similarity(role, app.role)
+        if role_similarity < 0.9:
+            continue
+        
+        # Company similarity must be > 60%
+        company_similarity = calculate_similarity(company, app.company)
+        if company_similarity > 0.6:
+            return app
+    
+    return None
 
 @router.post("/sync", response_model=List[JobApplicationResponse])
 async def sync_gmail_emails(
@@ -61,26 +86,26 @@ async def sync_gmail_emails(
                 print("  -> Skipping (job ad)")
                 continue
 
-            # Check if this company already has an application for THIS USER
+            # Check for exact match first (company + subject)
             existing = db.query(JobApplication).filter(
                 JobApplication.company == analysis.company_name,
                 JobApplication.email_subject == email['subject'],
-                JobApplication.user_id == current_user.id  # Filter by user
+                JobApplication.user_id == current_user.id
             ).first()
 
-            print(f"  -> Checking for existing (company + subject): '{analysis.company_name}', found: {existing is not None}")
+            print(f"  -> Checking for exact match (company + subject): '{analysis.company_name}', found: {existing is not None}")
 
-            # If no exact match, check if there's only ONE application for this company
-            # and the new email doesn't have a role (likely a status update email)
-            if not existing and (not analysis.job_title or analysis.job_title == "Unknown"):
-                company_apps = db.query(JobApplication).filter(
-                    JobApplication.company == analysis.company_name,
-                    JobApplication.user_id == current_user.id
-                ).all()
-
-                if len(company_apps) == 1:
-                    existing = company_apps[0]
-                    print(f"  -> Found single existing application for company, using: {existing.role}")
+            # If no exact match, try fuzzy matching
+            if not existing:
+                print(f"  -> No exact match, trying fuzzy matching...")
+                existing = find_similar_application(
+                    analysis.company_name or "Unknown",
+                    analysis.job_title or "Unknown",
+                    current_user.id,
+                    db
+                )
+                if existing:
+                    print(f"  -> Found similar application (company: {existing.company}, role: {existing.role})")
             # Create new job application
             # Convert application date if available
             app_date = analysis.application_date
