@@ -23,6 +23,7 @@ def send_approval_email(to_email, name):
                 h2 {{ color: #17231F; }}
                 .content {{ background: #f9f9f9; padding: 20px; border-radius: 8px; }}
                 .footer {{ text-align: center; margin-top: 30px; color: #666; font-size: 14px; }}
+                .footer a {{ color: #226B54; text-decoration: none; }}
             </style>
         </head>
         <body>
@@ -30,19 +31,20 @@ def send_approval_email(to_email, name):
                 <div class="logo">
                     <span class="logo-text">sniff<span class="logo-dot">.</span></span>
                 </div>
-                <h2>Welcome to sniff., {name}!</h2>
+                <h2>Welcome, {name}!</h2>
                 <div class="content">
-                    <p>Your access request has been approved.</p>
+                    <p>Your access request for sniff. has been approved.</p>
                     <p><strong>Next steps:</strong></p>
                     <ol>
                         <li>Log in to sniff. with your Google account</li>
-                        <li>If you don't see the app in Google Console, wait a few minutes for the admin to add you as a test user</li>
+                        <li>You may see a Google warning that the app is unverified. This is normal for apps in testing mode. Click <strong>"Advanced"</strong> then <strong>"Go to [App Name] (unsafe)"</strong> to continue</li>
                         <li>Start tracking your job applications!</li>
                     </ol>
                 </div>
                 <div class="footer">
-                    <p>If you have any issues, feel free to reach out.</p>
-                    <p>— The sniff. Team</p>
+                    <p>This is an automated email about your sniff. account.</p>
+                    <p>Questions? Contact us at <a href="mailto:support@sniff.app">support@sniff.app</a></p>
+                    <p>You received this email because you requested access to sniff.</p>
                 </div>
             </div>
         </body>
