@@ -24,7 +24,7 @@ export default function AuthPanel() {
       });
       
       if (response.ok) {
-        toast.success('Request submitted! We\'ll review and contact you.');
+        toast.success('Request submitted! We\'ll review and contact you. Check your spam folder.');
         setRequestName('');
         setRequestEmail('');
       } else {

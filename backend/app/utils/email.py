@@ -43,7 +43,7 @@ def send_approval_email(to_email, name):
                 </div>
                 <div class="footer">
                     <p>This is an automated email about your sniff. account.</p>
-                    <p>Questions? Contact us at <a href="mailto:support@sniff.app">support@sniff.app</a></p>
+                    <p>Questions? Contact us at <a href="mailto:sniffyourjob@gmail.com">sniffyourjob@gmail.com</a></p>
                     <p>You received this email because you requested access to sniff.</p>
                 </div>
             </div>
