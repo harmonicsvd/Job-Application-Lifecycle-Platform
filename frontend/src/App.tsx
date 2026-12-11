@@ -4,6 +4,7 @@ import { RefreshCw, Trash2, ChevronDown } from 'lucide-react';
 import Navbar from './components/Navbar';
 import SettingsModal from './components/SettingsModal';
 import AddApplicationModal from './components/AddApplicationModal';
+import AdminDashboard from './components/AdminDashboard';
 import { useAuth } from './contexts/AuthContext';
 import StoryScene from './components/StoryScene';
 import toast from 'react-hot-toast';
@@ -25,6 +26,7 @@ function App() {
     maxResults: 100
   });
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showAdminDashboard, setShowAdminDashboard] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -295,6 +297,8 @@ function App() {
       <Navbar
         showSettings={showSettings}
         onToggleSettings={() => setShowSettings(!showSettings)}
+        onAdminClick={() => setShowAdminDashboard(!showAdminDashboard)}
+        isAdmin={user?.is_admin}
       />
 
       <div className="w-full px-6 md:px-12 lg:px-16 pt-24 pb-3">
@@ -562,6 +566,19 @@ function App() {
         onClose={() => setShowAddModal(false)}
         onAdd={handleAddApplication}
       />
+      {showAdminDashboard && (
+        <div className="fixed inset-0 bg-[#F5F5F0] z-50 overflow-auto">
+          <div className="px-6 md:px-12 lg:px-16 pt-24 pb-3">
+            <button
+              onClick={() => setShowAdminDashboard(false)}
+              className="mb-4 inline-flex items-center gap-2 text-sm text-[#17231F] hover:text-[#226B54]"
+            >
+              ← Back to Workspace
+            </button>
+            <AdminDashboard />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

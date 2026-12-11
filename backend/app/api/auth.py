@@ -137,6 +137,6 @@ async def get_me(current_user: User = Depends(get_current_user)):
         "email": current_user.email,
         "name": current_user.name,
         "picture": current_user.picture,
-        "created_at": current_user.created_at.isoformat() if current_user.created_at else None
-    
+        "created_at": current_user.created_at.isoformat() if current_user.created_at else None,
+        "is_admin": current_user.is_admin 
     }
