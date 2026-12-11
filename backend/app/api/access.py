@@ -4,6 +4,7 @@ from pydantic import BaseModel, EmailStr
 from app.database import get_db
 from app.models import User, AccessRequest
 from app.auth import get_current_user
+from app.utils.email import send_approval_email
 
 router = APIRouter(prefix="/api/access", tags=["access"])
 
@@ -75,6 +76,10 @@ def update_request_status(
     new_status = status_data.get("status")
     if new_status not in ["pending", "approved", "rejected"]:
         raise HTTPException(status_code=400, detail="Invalid status")
+    
+    if new_status == "approved":
+        # Send approval email
+        send_approval_email(request.email, request.name)
     
     request.status = new_status
     db.commit()
