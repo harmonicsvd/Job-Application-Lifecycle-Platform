@@ -13,17 +13,38 @@ def send_approval_email(to_email, name):
     
     html_content = f"""
         <html>
+        <head>
+            <style>
+                body {{ font-family: Arial, sans-serif; line-height: 1.6; color: #333; }}
+                .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+                .logo {{ text-align: center; margin-bottom: 30px; }}
+                .logo-text {{ font-size: 32px; font-weight: bold; color: #226B54; }}
+                .logo-dot {{ color: #A8C7A7; }}
+                h2 {{ color: #17231F; }}
+                .content {{ background: #f9f9f9; padding: 20px; border-radius: 8px; }}
+                .footer {{ text-align: center; margin-top: 30px; color: #666; font-size: 14px; }}
+            </style>
+        </head>
         <body>
-            <h2>Welcome to SNIFF, {name}!</h2>
-            <p>Your access request has been approved.</p>
-            <p><strong>Next steps:</strong></p>
-            <ol>
-                <li>Log in to SNIFF with your Google account</li>
-                <li>If you don't see the app in Google Console, wait a few minutes for the admin to add you as a test user</li>
-                <li>Start tracking your job applications!</li>
-            </ol>
-            <p>If you have any issues, feel free to reach out.</p>
-            <p>— The SNIFF Team</p>
+            <div class="container">
+                <div class="logo">
+                    <span class="logo-text">sniff<span class="logo-dot">.</span></span>
+                </div>
+                <h2>Welcome to sniff., {name}!</h2>
+                <div class="content">
+                    <p>Your access request has been approved.</p>
+                    <p><strong>Next steps:</strong></p>
+                    <ol>
+                        <li>Log in to sniff. with your Google account</li>
+                        <li>If you don't see the app in Google Console, wait a few minutes for the admin to add you as a test user</li>
+                        <li>Start tracking your job applications!</li>
+                    </ol>
+                </div>
+                <div class="footer">
+                    <p>If you have any issues, feel free to reach out.</p>
+                    <p>— The sniff. Team</p>
+                </div>
+            </div>
         </body>
         </html>
     """
@@ -31,7 +52,7 @@ def send_approval_email(to_email, name):
     message = Mail(
         from_email=FROM_EMAIL,
         to_emails=to_email,
-        subject="Your SNIFF Access Request Has Been Approved!",
+        subject="Your sniff. Access Request Has Been Approved!",
         html_content=html_content
     )
     
