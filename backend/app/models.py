@@ -3,6 +3,7 @@ from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
 import enum
+from sqlalchemy import Boolean
 
 class JobStatus(str, enum.Enum):
     APPLIED = "Applied"
@@ -42,6 +43,7 @@ class User(Base):
     google_id = Column(String(255), unique=True, nullable=True)
     name = Column(String(255), nullable=True)
     picture = Column(Text, nullable=True)
+    is_admin = Column(Boolean, default=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
     encrypted_groq_key = Column(String, nullable=True) 
