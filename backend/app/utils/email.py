@@ -36,8 +36,8 @@ def send_approval_email(to_email, name):
                     <p>Your access request for sniff. has been approved.</p>
                     <p><strong>Next steps:</strong></p>
                     <ol>
-                        <li>Log in to sniff. with your Google account</li>
-                        <li>You may see a Google warning that the app is unverified. This is normal for apps in testing mode. Click <strong>"Advanced"</strong> then <strong>"Go to [App Name] (unsafe)"</strong> to continue</li>
+                        <li>Go to sniff. and log in with your Google account</li>
+                        <li>You may see a Google warning that the app is unverified. This is normal for apps in testing mode. Click <strong>"Advanced"</strong> then <strong>"Go to sniff. (unsafe)"</strong> to continue</li>
                         <li>Start tracking your job applications!</li>
                     </ol>
                 </div>
