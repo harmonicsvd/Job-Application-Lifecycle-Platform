@@ -167,12 +167,15 @@ Extract the following information and return as JSON:
 
 IMPORTANT:
 - is_job_related=true ONLY if email is a response to a submitted application
-- Return null for any missing information
+- Return null for any missing information - do not force extractions
 - Do not guess or hallucinate
 - application_status should match the email_type: application_confirmation→Applied, interview_invitation→Interviewing, rejection→Rejected, offer→Offer
-- For job_title: Extract from subject line first, then body. If not found, use "Unknown" (but try hard to find it)
-- Test/Assessment emails (HackerRank, Codility, etc.) are ALWAYS interview_invitation type
-- Assessment confirmation emails ("We've sent your submission") indicate the user is in the interview process
+- For job_title: Extract from subject line first, then body. If not clearly found, return null (do not use "Unknown")
+- For company_name: Extract the actual hiring company, NOT the platform (HackerRank, Codility, etc. are platforms, not companies)
+- Look for phrases like "at [Company]" or from the email signature to find the real company
+- Test/Assessment emails (HackerRank, Codility, CodeSignal) are interview_invitation type
+- "Your application will be taken into consideration" or "Your application is under review" = application_confirmation (NOT interview_invitation)
+- Assessment confirmation emails ("We've sent your submission") = interview_invitation
 """
         return prompt
 
@@ -354,11 +357,14 @@ IMPORTANT:
     IMPORTANT:
     - Return exactly {len(emails)} results in the array
     - is_job_related=true ONLY if email is a response to a submitted application
-    - Return null for any missing information
+    - Return null for any missing information - do not force extractions
     - Do not guess or hallucinate
     - application_status should match the email_type: application_confirmation→Applied, interview_invitation→Interviewing, rejection→Rejected, offer→Offer
-    - For job_title: Extract from subject line first, then body. If not found, use "Unknown" (but try hard to find it)
-    - Test/Assessment emails (HackerRank, Codility, etc.) are ALWAYS interview_invitation type
-    - Assessment confirmation emails ("We've sent your submission") indicate the user is in the interview process
+    - For job_title: Extract from subject line first, then body. If not clearly found, return null (do not use "Unknown")
+    - For company_name: Extract the actual hiring company, NOT the platform (HackerRank, Codility, etc. are platforms, not companies)
+    - Look for phrases like "at [Company]" or from the email signature to find the real company
+    - Test/Assessment emails (HackerRank, Codility, CodeSignal) are interview_invitation type
+    - "Your application will be taken into consideration" or "Your application is under review" = application_confirmation (NOT interview_invitation)
+    - Assessment confirmation emails ("We've sent your submission") = interview_invitation
     """
         return prompt
