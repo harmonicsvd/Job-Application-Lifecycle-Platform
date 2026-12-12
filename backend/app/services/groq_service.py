@@ -119,7 +119,7 @@ Email Details:
 - Subject: {subject}
 - From: {sender}
 - Date: {date or 'Not specified'}
-- Body: {body[:1000]}
+- Body: {body[:4000]}
 
 TASK: Determine if this email is related to a JOB APPLICATION the user has submitted (not job ads or newsletters).
 
@@ -278,7 +278,7 @@ IMPORTANT:
     - Subject: {email['subject']}
     - From: {email['sender']}
     - Date: {email.get('date', 'Not specified')}
-    - Body: {email['body'][:1000]}
+    - Body: {email['body'][:4000]}
 
     """
         
