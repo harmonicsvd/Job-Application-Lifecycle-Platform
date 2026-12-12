@@ -119,23 +119,36 @@ Email Details:
 - Subject: {subject}
 - From: {sender}
 - Date: {date or 'Not specified'}
-- Body: {body[:4000]}
+- Body: {body[:2000]}
 
 TASK: Determine if this email is related to a JOB APPLICATION the user has submitted (not job ads or newsletters).
 
 CLASSIFICATION RULES:
 - IS JOB APPLICATION (is_job_related=true): Email is a response TO the user's application or a follow-up about an application they submitted.
-  Keywords: "your application", "we received your application", "thank you for applying", "interview", "rejection", "offer", "your candidacy", "next steps", "screening call"
+  Look for: The company acknowledging receipt, responding to the user's application, inviting to next steps, assessments, or interviews
+  Examples: "Thank you for your interest", "Your application will be considered", "We've received your application", "Assessment link", "Interview invitation"
   
 - IS NOT JOB APPLICATION (is_job_related=false): Job ads, newsletters, invitations to apply, generic job alerts
-  Keywords: "apply now", "we're hiring", "job opening", "position available", "click to apply", "new job opportunities", "job alert"
+  Look for: Invitations to apply (not responses), job postings, hiring announcements, job alerts
+  Examples: "Apply now", "We're hiring", "Job opening", "Click to apply", "New job opportunities"
 
 EMAIL_TYPES (only if is_job_related=true):
-- application_confirmation: "We received your application", "Application submitted successfully"
-- interview_invitation: "Interview scheduled", "Let's schedule", "Screening call", "Technical interview"
-- rejection: "We regret to inform", "not selected", "we have decided to move forward", "unfortunately"
-- offer: "We are pleased to offer", "Congratulations", "Job offer"
-- follow_up: "Checking in", "Update on your application", "Status update"
+- application_confirmation: Company acknowledges receiving the application, confirms submission, or says application is under review
+  Semantic meaning: "We got your application, we're reviewing it"
+  
+- interview_invitation: Company invites user to interview, sends assessment/test, or confirms they're moving to next stage
+  Semantic meaning: "We want to talk to you further, take a test, or move to next step"
+  Includes: Assessment platforms (HackerRank, Codility, CodeSignal), test confirmations, interview scheduling, "recruiter will be in touch"
+  
+- rejection: Company declines the application or says they're moving forward with other candidates
+  Semantic meaning: "We're not moving forward with your application"
+  
+- offer: Company extends a job offer
+  Semantic meaning: "We want to hire you"
+  
+- follow_up: Company provides status update without changing the stage
+  Semantic meaning: "Still reviewing, no decision yet"
+  
 - other_job_related: Job-related but doesn't fit above categories
 
 Extract the following information and return as JSON:
@@ -157,6 +170,9 @@ IMPORTANT:
 - Return null for any missing information
 - Do not guess or hallucinate
 - application_status should match the email_type: application_confirmation→Applied, interview_invitation→Interviewing, rejection→Rejected, offer→Offer
+- For job_title: Extract from subject line first, then body. If not found, use "Unknown" (but try hard to find it)
+- Test/Assessment emails (HackerRank, Codility, etc.) are ALWAYS interview_invitation type
+- Assessment confirmation emails ("We've sent your submission") indicate the user is in the interview process
 """
         return prompt
 
@@ -278,7 +294,7 @@ IMPORTANT:
     - Subject: {email['subject']}
     - From: {email['sender']}
     - Date: {email.get('date', 'Not specified')}
-    - Body: {email['body'][:4000]}
+    - Body: {email['body'][:2000]}
 
     """
         
@@ -290,17 +306,30 @@ IMPORTANT:
 
     CLASSIFICATION RULES:
     - IS JOB APPLICATION (is_job_related=true): Email is a response TO the user's application or a follow-up about an application they submitted.
-    Keywords: "your application", "we received your application", "thank you for applying", "interview", "rejection", "offer", "your candidacy", "next steps", "screening call"
-    
+      Look for: The company acknowledging receipt, responding to the user's application, inviting to next steps, assessments, or interviews
+      Examples: "Thank you for your interest", "Your application will be considered", "We've received your application", "Assessment link", "Interview invitation"
+      
     - IS NOT JOB APPLICATION (is_job_related=false): Job ads, newsletters, invitations to apply, generic job alerts
-    Keywords: "apply now", "we're hiring", "job opening", "position available", "click to apply", "new job opportunities", "job alert"
+      Look for: Invitations to apply (not responses), job postings, hiring announcements, job alerts
+      Examples: "Apply now", "We're hiring", "Job opening", "Click to apply", "New job opportunities"
 
     EMAIL_TYPES (only if is_job_related=true):
-    - application_confirmation: "We received your application", "Application submitted successfully"
-    - interview_invitation: "Interview scheduled", "Let's schedule", "Screening call", "Technical interview"
-    - rejection: "We regret to inform", "not selected", "we have decided to move forward", "unfortunately"
-    - offer: "We are pleased to offer", "Congratulations", "Job offer"
-    - follow_up: "Checking in", "Update on your application", "Status update"
+    - application_confirmation: Company acknowledges receiving the application, confirms submission, or says application is under review
+      Semantic meaning: "We got your application, we're reviewing it"
+      
+    - interview_invitation: Company invites user to interview, sends assessment/test, or confirms they're moving to next stage
+      Semantic meaning: "We want to talk to you further, take a test, or move to next step"
+      Includes: Assessment platforms (HackerRank, Codility, CodeSignal), test confirmations, interview scheduling, "recruiter will be in touch"
+      
+    - rejection: Company declines the application or says they're moving forward with other candidates
+      Semantic meaning: "We're not moving forward with your application"
+      
+    - offer: Company extends a job offer
+      Semantic meaning: "We want to hire you"
+      
+    - follow_up: Company provides status update without changing the stage
+      Semantic meaning: "Still reviewing, no decision yet"
+      
     - other_job_related: Job-related but doesn't fit above categories
 
     Return a JSON object with a "results" array containing analysis for each email:
@@ -328,5 +357,8 @@ IMPORTANT:
     - Return null for any missing information
     - Do not guess or hallucinate
     - application_status should match the email_type: application_confirmation→Applied, interview_invitation→Interviewing, rejection→Rejected, offer→Offer
+    - For job_title: Extract from subject line first, then body. If not found, use "Unknown" (but try hard to find it)
+    - Test/Assessment emails (HackerRank, Codility, etc.) are ALWAYS interview_invitation type
+    - Assessment confirmation emails ("We've sent your submission") indicate the user is in the interview process
     """
         return prompt
