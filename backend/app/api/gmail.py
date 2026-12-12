@@ -24,18 +24,20 @@ def find_similar_application(company: str, role: str, user_id: int, db: Session)
     """Find existing application with similar company and role"""
     # Get all applications for this user
     all_apps = db.query(JobApplication).filter(JobApplication.user_id == user_id).all()
-    
+
     for app in all_apps:
-        # Role must be exact match or very similar (>90%)
-        role_similarity = calculate_similarity(role, app.role)
-        if role_similarity < 0.9:
-            continue
-        
         # Company similarity must be > 60%
         company_similarity = calculate_similarity(company, app.company)
         if company_similarity > 0.6:
-            return app
-    
+            # If company is exact match (90%+), return it regardless of role
+            # Role extraction is unreliable, so we rely more on company matching
+            if company_similarity > 0.9:
+                return app
+            # For partial company matches, also check role similarity
+            role_similarity = calculate_similarity(role, app.role)
+            if role_similarity > 0.5:  # Lowered from 0.9 to 0.5
+                return app
+
     return None
 
 @router.post("/sync", response_model=List[JobApplicationResponse])
