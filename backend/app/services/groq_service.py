@@ -31,12 +31,18 @@ class GroqAIService(AIServiceBase):
             try:
                 user = db.query(User).filter(User.id == self.user_id).first()
                 if user and user.encrypted_groq_key:
-                    return decrypt_key(user.encrypted_groq_key)
+                    key = decrypt_key(user.encrypted_groq_key)
+                    print(f"[Groq] Using user's encrypted API key for user_id={self.user_id}")
+                    return key
+                else:
+                    print(f"[Groq] No user key found for user_id={self.user_id}, using env fallback")
             finally:
                 db.close()
-        
+
         # Fallback to environment key (if any)
-        return os.getenv("GROQ_API_KEY")
+        env_key = os.getenv("GROQ_API_KEY")
+        print(f"[Groq] Using environment GROQ_API_KEY (first 10 chars: {env_key[:10] if env_key else 'None'}...)")
+        return env_key
     
     def analyze_email(
         self,
