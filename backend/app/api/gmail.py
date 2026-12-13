@@ -44,7 +44,7 @@ def find_similar_application(company: str, role: str, user_id: int, db: Session)
 async def sync_gmail_emails(
     days_back: int = 7,
     max_results: int = 50,
-    batch_size: int = 5,
+    batch_size: int = 3,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
