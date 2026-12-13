@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 from typing import List
 from datetime import datetime
@@ -219,8 +219,16 @@ async def sync_gmail_emails(
             db.refresh(new_application)
             
             saved_applications.append(new_application)
-        
-        return saved_applications
+
+        # Return with explicit CORS headers
+        from fastapi.responses import JSONResponse
+        return JSONResponse(
+            content=saved_applications,
+            headers={
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Credentials": "true"
+            }
+        )
         
     except Exception as e:
         error_str = str(e)
