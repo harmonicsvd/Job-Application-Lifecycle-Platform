@@ -28,7 +28,9 @@ frontend_origins = os.getenv("FRONTEND_URL", "http://localhost:5173").split(",")
 # Add Railway testing URLs if not already present
 allowed_origins = list(set(frontend_origins + [
     "https://sniff-testing.up.railway.app",
+    "https://backend-sniff-testing.up.railway.app",
     "https://sniff.up.railway.app",
+    "https://backend-sniff.up.railway.app",
     "http://localhost:5173",
     "http://localhost:5174"
 ]))
