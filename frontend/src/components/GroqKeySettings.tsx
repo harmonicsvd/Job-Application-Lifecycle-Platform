@@ -2,6 +2,8 @@ import { useState } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+
 function GroqKeySettings() {
   const [groqKey, setGroqKey] = useState('');
   const [isUpdatingKey, setIsUpdatingKey] = useState(false);
@@ -16,7 +18,7 @@ function GroqKeySettings() {
 
     setIsUpdatingKey(true);
     try {
-      await axios.put('/api/user/groq-key', { groq_key: groqKey }, {
+      await axios.put(`${API_BASE_URL}/api/user/groq-key`, { groq_key: groqKey }, {
         headers: getAuthHeaders()
       });
       toast.success('Groq API key updated successfully');
