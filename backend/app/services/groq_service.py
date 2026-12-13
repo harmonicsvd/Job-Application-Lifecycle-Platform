@@ -32,7 +32,7 @@ class GroqAIService(AIServiceBase):
                 user = db.query(User).filter(User.id == self.user_id).first()
                 if user and user.encrypted_groq_key:
                     key = decrypt_key(user.encrypted_groq_key)
-                    print(f"[Groq] Using user's encrypted API key for user_id={self.user_id}")
+                    print(f"[Groq] Using user's encrypted API key for user_id={self.user_id} (starts with: {key[:10]}...)")
                     return key
                 else:
                     print(f"[Groq] No user key found for user_id={self.user_id}, using env fallback")
