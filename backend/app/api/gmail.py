@@ -88,6 +88,12 @@ async def sync_gmail_emails(
                 print("  -> Skipping (job ad)")
                 continue
 
+            # Skip if company or role is missing (mark for review instead)
+            if not analysis.company_name or not analysis.job_title:
+                print(f"  -> Skipping (missing company or role - requires review)")
+                # TODO: Store for manual review in a separate table
+                continue
+
             # Check for exact match first (company + subject)
             existing = db.query(JobApplication).filter(
                 JobApplication.company == analysis.company_name,
