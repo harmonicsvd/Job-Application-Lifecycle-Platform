@@ -1,7 +1,7 @@
 import os
 import time
 from groq import Groq
-from typing import Optional, List, Dict
+from typing import Optional, List, Dict, Set
 from app.services.ai_service import AIServiceBase
 from app.schemas_ai import EmailAnalysisResult
 from dotenv import load_dotenv
@@ -119,7 +119,7 @@ Email Details:
 - Subject: {subject}
 - From: {sender}
 - Date: {date or 'Not specified'}
-- Body: {body[:2000]}
+- Body: {body[:3000]}
 
 TASK: Determine if this email is related to a JOB APPLICATION the user has submitted (not job ads or newsletters).
 
@@ -182,7 +182,8 @@ IMPORTANT:
     def analyze_emails_batch(
         self,
         emails: List[Dict[str, str]],
-        batch_size: int = 5
+        batch_size: int = 3,
+        seen_companies: Optional[set] = None
     ) -> List[EmailAnalysisResult]:
         """
         Analyze multiple emails in batches to reduce API calls
@@ -209,7 +210,7 @@ IMPORTANT:
             while retry_count < max_retries and not success:
                 try:
                     # Build batch prompt
-                    batch_prompt = self._build_batch_prompt(batch)
+                    batch_prompt = self._build_batch_prompt(batch, seen_companies)
 
                     # Call Groq API
                     response = self.client.chat.completions.create(
@@ -288,8 +289,14 @@ IMPORTANT:
 
         return results
 
-    def _build_batch_prompt(self, emails: List[Dict[str, str]]) -> str:
+    def _build_batch_prompt(self, emails: List[Dict[str, str]], seen_companies: Optional[set] = None) -> str:
         """Build a prompt for analyzing multiple emails at once"""
+
+        # Format seen companies context
+        companies_context = ""
+        if seen_companies:
+            companies_context = "\n".join([f"- {company}" for company in seen_companies])
+
         emails_text = ""
         for idx, email in enumerate(emails, 1):
             emails_text += f"""
@@ -297,11 +304,14 @@ IMPORTANT:
     - Subject: {email['subject']}
     - From: {email['sender']}
     - Date: {email.get('date', 'Not specified')}
-    - Body: {email['body'][:2000]}
+    - Body: {email['body'][:3000]}
 
     """
-        
+
         prompt = f"""You are analyzing emails from the Primary Gmail inbox to identify job application lifecycle events.
+
+Companies already seen in this sync session:
+{companies_context if companies_context else "None yet"}
 
     {emails_text}
 
@@ -366,5 +376,7 @@ IMPORTANT:
     - Test/Assessment emails (HackerRank, Codility, CodeSignal) are interview_invitation type
     - "Your application will be taken into consideration" or "Your application is under review" = application_confirmation (NOT interview_invitation)
     - Assessment confirmation emails ("We've sent your submission") = interview_invitation
+    - When extracting company_name, check if it matches any company already seen in this sync session
+    - If you see a company that matches a previously seen company, use the same company name to maintain consistency
     """
         return prompt

@@ -76,7 +76,7 @@ class EmailProcessor:
 
         return job_emails
 
-    async def fetch_and_analyze_emails_streaming(self, days_back: int = 7, max_results: int = 50, groq_batch_size: int = 5, gmail_batch_size: int = 30) -> List[Dict]:
+    async def fetch_and_analyze_emails_streaming(self, days_back: int = 7, max_results: int = 50, groq_batch_size: int = 3, gmail_batch_size: int = 30) -> List[Dict]:
         """
         Fetch and analyze emails in streaming batches to avoid rate limits
         Processes Gmail batches immediately with Groq instead of waiting for all emails
@@ -94,6 +94,7 @@ class EmailProcessor:
         print(f"[Processor] Gmail batch size: {gmail_batch_size}, Groq batch size: {groq_batch_size}")
 
         analyzed_emails = []
+        seen_companies = set()  # Track companies seen in this sync session
 
         # Process Gmail batches as they arrive
         for gmail_batch in self.gmail_service.get_recent_emails_streaming(days_back, max_results, gmail_batch_size):
@@ -112,7 +113,7 @@ class EmailProcessor:
 
             # Analyze this batch with Groq
             print(f"[Processor] Analyzing {len(email_data)} emails with Groq...")
-            analyses = self.ai_service.analyze_emails_batch(email_data, groq_batch_size)
+            analyses = self.ai_service.analyze_emails_batch(email_data, groq_batch_size, seen_companies)
 
             # Combine results
             for email, analysis in zip(gmail_batch, analyses):
@@ -123,6 +124,9 @@ class EmailProcessor:
 
                 if analysis.is_job_related:
                     print(f"[Processor] ✓ {email['subject'][:40]}... - {analysis.email_type} - {analysis.company_name}")
+                    # Track companies seen
+                    if analysis.company_name:
+                        seen_companies.add(analysis.company_name)
                 elif "error" in str(analysis.reasoning).lower():
                     print(f"[Processor] ✗ {email['subject'][:40]}... - ERROR: {analysis.reasoning[:50]}")
 
