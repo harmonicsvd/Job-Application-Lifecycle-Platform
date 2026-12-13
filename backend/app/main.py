@@ -23,10 +23,16 @@ app = FastAPI(title="Job Application Tracker")
 # Add SessionMiddleware for OAuth
 app.add_middleware(SessionMiddleware, secret_key=os.getenv("SECRET_KEY"))
 
-# CORS configuration - allow all origins for testing
+# CORS configuration - allow specific origins with credentials
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "https://sniff-testing.up.railway.app",
+        "https://backend-sniff-testing.up.railway.app",
+        "https://sniff.up.railway.app",
+        "http://localhost:5173",
+        "http://localhost:5174"
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
