@@ -212,7 +212,7 @@ function App() {
             clearInterval(pollInterval);
             setSyncing(false);
             setSyncMessage('');
-            toast.error(status.error || 'Sync failed', {
+            toast.error(status.message || 'Sync failed', {
               id: 'gmail-sync-error',
               duration: 5000,
             });
@@ -222,6 +222,10 @@ function App() {
           clearInterval(pollInterval);
           setSyncing(false);
           setSyncMessage('');
+          toast.error('Failed to check sync status', {
+            id: 'poll-error',
+            duration: 5000,
+          });
         }
       }, 2000);
 
