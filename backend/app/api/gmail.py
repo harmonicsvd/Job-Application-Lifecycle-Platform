@@ -222,14 +222,14 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
         # Detect quota errors
         if "Quota exceeded" in error_str or "rateLimitExceeded" in error_str or "Rate limit reached" in error_str:
             if "gmail.googleapis.com" in error_str:
-                update_user_sync_status(user_id, "error", None, "Gmail API quota exceeded", None, "gmail_quota_exceeded")
+                update_user_sync_status(user_id, "error", None, "Gmail API quota exceeded. Please try again later.", None, "gmail_quota_exceeded")
             elif "groq" in error_str.lower():
                 if "tokens per minute" in error_str or "TPM" in error_str:
-                    update_user_sync_status(user_id, "error", None, "Groq rate limit (TPM) reached", None, "groq_quota_exceeded:tpm")
+                    update_user_sync_status(user_id, "error", None, "Groq rate limit (TPM) reached. Wait a moment and try again.", None, "groq_quota_exceeded:tpm")
                 elif "tokens per day" in error_str or "TPD" in error_str:
-                    update_user_sync_status(user_id, "error", None, "Groq quota (TPD) exceeded", None, "groq_quota_exceeded:tpd")
+                    update_user_sync_status(user_id, "error", None, "Groq quota (TPD) exceeded. Wait for quota reset or change API key.", None, "groq_quota_exceeded:tpd")
                 else:
-                    update_user_sync_status(user_id, "error", None, "Groq quota exceeded", None, "groq_quota_exceeded")
+                    update_user_sync_status(user_id, "error", None, "Groq quota exceeded. Some emails were processed.", None, "groq_quota_exceeded")
         else:
             update_user_sync_status(user_id, "error", None, f"Error: {error_str}", None, "unknown")
     finally:
