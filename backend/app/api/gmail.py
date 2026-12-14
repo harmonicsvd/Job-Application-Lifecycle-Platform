@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 from typing import List
 from datetime import datetime
@@ -41,9 +41,10 @@ def find_similar_application(company: str, role: str, user_id: int, db: Session)
     return None
 
 
-def run_sync_background(user_id: int, days_back: int, max_results: int, batch_size: int):
+async def run_sync_background(user_id: int, days_back: int, max_results: int, batch_size: int):
     """Run sync in background and update status"""
     from app.scheduler import update_user_sync_status
+    import asyncio
     
     db = SessionLocal()
     try:
@@ -237,7 +238,6 @@ def run_sync_background(user_id: int, days_back: int, max_results: int, batch_si
 
 @router.post("/sync")
 async def sync_gmail_emails(
-    background_tasks: BackgroundTasks,
     days_back: int = 7,
     max_results: int = 50,
     batch_size: int = 3,
@@ -247,6 +247,8 @@ async def sync_gmail_emails(
     """
     Start async sync job and return immediately with job ID
     """
+    import asyncio
+    
     # Generate job ID
     job_id = f"sync_{current_user.id}_{datetime.now().timestamp()}"
     
@@ -254,14 +256,8 @@ async def sync_gmail_emails(
     from app.scheduler import update_user_sync_status
     update_user_sync_status(current_user.id, "processing", "0/0", "Sync started...")
     
-    # Add background task
-    background_tasks.add_task(
-        run_sync_background,
-        current_user.id,
-        days_back,
-        max_results,
-        batch_size
-    )
+    # Run sync in background without blocking
+    asyncio.create_task(run_sync_background(current_user.id, days_back, max_results, batch_size))
     
     # Return immediately
     return {
