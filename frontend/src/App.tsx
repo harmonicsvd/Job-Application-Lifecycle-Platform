@@ -21,10 +21,19 @@ interface SyncStatus {
   scheduler_running: boolean;
 }
 
+interface Job {
+  id: number;
+  company: string;
+  role: string;
+  status: string;
+  application_date: string;
+  interview_date?: string;
+}
+
 function App() {
   const { user, loading: authLoading, hasGroqKey, setShowSetupModal } = useAuth();
 
-  const [jobs, setJobs] = useState([]);
+  const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncCompleted, setSyncCompleted] = useState(false);
