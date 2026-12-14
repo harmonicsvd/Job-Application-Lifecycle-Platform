@@ -101,7 +101,7 @@ function App() {
           if (previousStatus.last_sync_status !== 'running' && status.last_sync_status === 'running') {
             toast.success('Automatic sync started', {
               id: 'scheduler-started',
-              duration: 5000,
+              duration: Infinity,
             });
           }
           // Scheduler failed
@@ -116,7 +116,7 @@ function App() {
           else if (previousStatus.last_sync_status === 'running' && status.last_sync_status === 'success') {
             toast.success(status.last_sync_message || 'Automatic sync completed', {
               id: 'scheduler-success',
-              duration: 5000,
+              duration: Infinity,
             });
           }
         }
@@ -226,7 +226,7 @@ function App() {
             await fetchJobs();
             toast.success('Sync completed successfully!', {
               id: 'gmail-sync-success',
-              duration: 5000,
+              duration: Infinity,
             });
           } else if (status.status === 'error') {
             clearInterval(pollInterval);
@@ -236,7 +236,7 @@ function App() {
             console.log('Showing error toast:', errorMessage);
             toast.error(errorMessage, {
               id: 'gmail-sync-error',
-              duration: 5000,
+              duration: Infinity,
             });
           }
         } catch (error) {
@@ -246,7 +246,7 @@ function App() {
           setSyncMessage('');
           toast.error('Failed to check sync status', {
             id: 'poll-error',
-            duration: 5000,
+            duration: Infinity,
           });
         }
       }, 2000);
@@ -255,7 +255,7 @@ function App() {
       console.error('Sync failed:', error);
       toast.error('Failed to start sync', {
         id: 'sync-start-error',
-        duration: 5000,
+        duration: Infinity,
       });
       setSyncing(false);
       setSyncMessage('');
@@ -269,7 +269,7 @@ function App() {
     } catch (error) {
       console.error('Error updating status:', error as any);
       const normalizedError = normalizeError(error as any) as any;
-      toast.error(normalizedError.message || 'Failed to update status. Please try again.');
+      toast.error(normalizedError.message || 'Failed to update status. Please try again.', { duration: Infinity });
     }
   };
 
@@ -285,11 +285,11 @@ function App() {
     try {
       await jobsApi.deleteJob(id);
       await fetchJobs();
-      toast.success('Application deleted successfully');
+      toast.success('Application deleted successfully', { duration: Infinity });
     } catch (error) {
       console.error('Error deleting job:', error as any);
       const normalizedError = normalizeError(error as any) as any;
-      toast.error(normalizedError.message || 'Failed to delete application. Please try again.');
+      toast.error(normalizedError.message || 'Failed to delete application. Please try again.', { duration: Infinity });
     }
   };
 
@@ -297,11 +297,11 @@ function App() {
     try {
       await jobsApi.createJob(jobData);
       await fetchJobs();
-      toast.success('Application added successfully');
+      toast.success('Application added successfully', { duration: Infinity });
     } catch (error) {
       console.error('Error adding application:', error as any);
       const normalizedError = normalizeError(error as any) as any;
-      toast.error(normalizedError.message || 'Failed to add application. Please try again.');
+      toast.error(normalizedError.message || 'Failed to add application. Please try again.', { duration: Infinity });
     }
   };
 

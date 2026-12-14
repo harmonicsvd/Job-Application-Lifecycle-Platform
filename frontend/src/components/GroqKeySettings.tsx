@@ -21,10 +21,10 @@ function GroqKeySettings() {
       await axios.put(`${API_BASE_URL}/api/user/groq-key`, { groq_key: groqKey }, {
         headers: getAuthHeaders()
       });
-      toast.success('Groq API key updated successfully');
+      toast.success('Groq API key updated successfully', { duration: Infinity });
       setGroqKey('');
     } catch (error) {
-      toast.error('Failed to update API key');
+      toast.error('Failed to update API key', { duration: Infinity });
     } finally {
       setIsUpdatingKey(false);
     }
