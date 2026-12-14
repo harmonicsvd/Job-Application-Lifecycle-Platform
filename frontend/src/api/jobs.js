@@ -51,6 +51,14 @@ export const jobsApi = {
     return response.data;
   },
 
+  // Get user sync status (for async sync polling)
+  getUserSyncStatus: async () => {
+    const response = await apiClient.get('/api/gmail/sync-status', {
+      headers: getAuthHeaders()
+    });
+    return response.data;
+  },
+
   // Update job status (uses PATCH)
   updateJobStatus: async (id, status) => {
     const response = await apiClient.patch(`/api/jobs/${id}`,

@@ -32,6 +32,10 @@ function App() {
   const [currentPage, setCurrentPage] = useState(1);
   const previousSyncStatusRef = useRef(null);
   const [itemsPerPage] = useState(10);
+  
+  // Async sync state
+  const [syncProgress, setSyncProgress] = useState('0/0');
+  const [syncMessage, setSyncMessage] = useState('');
 
   // Define fetchJobs BEFORE using it
   const fetchJobs = async () => {
@@ -176,55 +180,61 @@ function App() {
 
     try {
       setSyncing(true);
-      const wasSettingsChanged = settingsChanged;
       setSyncCompleted(false);
+      setSyncProgress('0/0');
+      setSyncMessage('Starting sync...');
 
-      await jobsApi.syncGmail(syncConfig.daysBack, syncConfig.maxResults);
-      await fetchJobs();
+      // Start async sync
+      const response = await jobsApi.syncGmail(syncConfig.daysBack, syncConfig.maxResults);
+      console.log('Sync started:', response);
 
-      // Only show "Saved" if settings were changed before this sync AND sync succeeded
-      if (wasSettingsChanged) {
-        setSyncCompleted(true);
-        setSettingsChanged(false); // Reset after showing
-      }
+      // Start polling for status
+      const pollInterval = setInterval(async () => {
+        try {
+          const status = await jobsApi.getUserSyncStatus();
+          console.log('Sync status:', status);
+          
+          setSyncProgress(status.progress || '0/0');
+          setSyncMessage(status.message || 'Processing...');
 
-      toast.success('Sync completed successfully!', {
-        id: 'gmail-sync-success',
-        duration: 5000,
-      });
+          if (status.status === 'completed') {
+            clearInterval(pollInterval);
+            setSyncing(false);
+            setSyncCompleted(settingsChanged);
+            setSettingsChanged(false);
+            setSyncMessage('');
+            await fetchJobs();
+            toast.success('Sync completed successfully!', {
+              id: 'gmail-sync-success',
+              duration: 5000,
+            });
+          } else if (status.status === 'error') {
+            clearInterval(pollInterval);
+            setSyncing(false);
+            setSyncMessage('');
+            toast.error(status.error || 'Sync failed', {
+              id: 'gmail-sync-error',
+              duration: 5000,
+            });
+          }
+        } catch (error) {
+          console.error('Error polling sync status:', error);
+          clearInterval(pollInterval);
+          setSyncing(false);
+          setSyncMessage('');
+        }
+      }, 2000);
 
-    }
-    catch (error) {
+    } catch (error) {
       if (import.meta.env.DEV) {
         console.error('Sync failed:', error);
       }
-
-      // Normalize the error using our utility
-      const normalizedError = normalizeError(error as any) as any;
-
-      // If we got partial results, update the jobs list
-      if (normalizedError.applications?.length > 0) {
-        await fetchJobs();
-      }
-
-      // Get toast configuration
-      const toastConfig = getToastConfig(normalizedError) as any;
-
-      // Show the toast
-      if (toastConfig.type === 'success') {
-        toast.success(toastConfig.message, {
-          id: toastConfig.id,
-          duration: toastConfig.duration,
-        });
-      } else {
-        toast.error(toastConfig.message, {
-          id: toastConfig.id,
-          duration: toastConfig.duration,
-        });
-      }
-
-    } finally {
+      toast.error('Failed to start sync', {
+        id: 'sync-start-error',
+        duration: 5000,
+      });
       setSyncing(false);
+      setSyncMessage('');
     }
   };
 
@@ -333,6 +343,13 @@ function App() {
               <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
               {syncing ? 'Syncing...' : syncCompleted ? 'Saved' : 'Sync Gmail'}
             </button>
+            
+            {/* Sync Progress */}
+            {syncing && syncMessage && (
+              <div className="text-xs text-text-light">
+                {syncMessage} ({syncProgress})
+              </div>
+            )}
             
             {/* Scheduler Status - Single Line */}
             <div className="flex items-center justify-end gap-2 text-xs text-text-light">
