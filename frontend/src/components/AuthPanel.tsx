@@ -9,7 +9,7 @@ export default function AuthPanel() {
 
   const handleRequestAccess = async () => {
     if (!requestName || !requestEmail) {
-      toast.error('Please fill in your name and email');
+      toast.error('Please fill in your name and email', { duration: Infinity });
       return;
     }
 
@@ -22,17 +22,17 @@ export default function AuthPanel() {
           email: requestEmail
         })
       });
-      
+
       if (response.ok) {
         toast.success('Request submitted! We\'ll review and contact you. Check your spam folder.', { duration: Infinity });
         setRequestName('');
         setRequestEmail('');
       } else {
         const error = await response.json();
-        toast.error(error.detail || 'Failed to submit request');
+        toast.error(error.detail || 'Failed to submit request', { duration: Infinity });
       }
     } catch (error) {
-      toast.error('Error submitting request');
+      toast.error('Error submitting request', { duration: Infinity });
     }
   };
 
