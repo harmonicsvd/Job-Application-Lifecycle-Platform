@@ -248,7 +248,6 @@ function App() {
       await fetchJobs();
     } catch (error) {
       console.error('Error updating status:', error as any);
-      }
       const normalizedError = normalizeError(error as any) as any;
       toast.error(normalizedError.message || 'Failed to update status. Please try again.');
     }
@@ -269,7 +268,6 @@ function App() {
       toast.success('Application deleted successfully');
     } catch (error) {
       console.error('Error deleting job:', error as any);
-      }
       const normalizedError = normalizeError(error as any) as any;
       toast.error(normalizedError.message || 'Failed to delete application. Please try again.');
     }
@@ -282,7 +280,6 @@ function App() {
       toast.success('Application added successfully');
     } catch (error) {
       console.error('Error adding application:', error as any);
-      }
       const normalizedError = normalizeError(error as any) as any;
       toast.error(normalizedError.message || 'Failed to add application. Please try again.');
     }
