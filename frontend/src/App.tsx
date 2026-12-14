@@ -104,9 +104,7 @@ function App() {
         setSyncStatus(status);
         previousSyncStatusRef.current = status;
       } catch (error) {
-        if (import.meta.env.DEV) {
-          console.error('Error fetching sync status:', error as any);
-        }
+        console.error('Error fetching sync status:', error as any);
       }
     };
     fetchSyncStatus();
@@ -234,9 +232,7 @@ function App() {
       }, 2000);
 
     } catch (error) {
-      if (import.meta.env.DEV) {
-        console.error('Sync failed:', error);
-      }
+      console.error('Sync failed:', error);
       toast.error('Failed to start sync', {
         id: 'sync-start-error',
         duration: 5000,
@@ -251,8 +247,7 @@ function App() {
       await jobsApi.updateJobStatus(id, newStatus);
       await fetchJobs();
     } catch (error) {
-      if (import.meta.env.DEV) {
-        console.error('Error updating status:', error as any);
+      console.error('Error updating status:', error as any);
       }
       const normalizedError = normalizeError(error as any) as any;
       toast.error(normalizedError.message || 'Failed to update status. Please try again.');
@@ -273,8 +268,7 @@ function App() {
       await fetchJobs();
       toast.success('Application deleted successfully');
     } catch (error) {
-      if (import.meta.env.DEV) {
-        console.error('Error deleting job:', error as any);
+      console.error('Error deleting job:', error as any);
       }
       const normalizedError = normalizeError(error as any) as any;
       toast.error(normalizedError.message || 'Failed to delete application. Please try again.');
@@ -287,8 +281,7 @@ function App() {
       await fetchJobs();
       toast.success('Application added successfully');
     } catch (error) {
-      if (import.meta.env.DEV) {
-        console.error('Error adding application:', error as any);
+      console.error('Error adding application:', error as any);
       }
       const normalizedError = normalizeError(error as any) as any;
       toast.error(normalizedError.message || 'Failed to add application. Please try again.');
