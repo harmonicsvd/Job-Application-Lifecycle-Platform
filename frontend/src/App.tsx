@@ -10,6 +10,17 @@ import StoryScene from './components/StoryScene';
 import toast from 'react-hot-toast';
 import { normalizeError, getToastConfig } from './utils/errorHandler';
 
+interface SyncStatus {
+  last_sync: string | null;
+  last_sync_status: string | null;
+  last_sync_message: string | null;
+  last_sync_error: string | null;
+  last_sync_error_type: string | null;
+  last_sync_error_subtype: string | null;
+  next_sync: string | null;
+  scheduler_running: boolean;
+}
+
 function App() {
   const { user, loading: authLoading, hasGroqKey, setShowSetupModal } = useAuth();
 
@@ -18,7 +29,7 @@ function App() {
   const [syncing, setSyncing] = useState(false);
   const [syncCompleted, setSyncCompleted] = useState(false);
   const [settingsChanged, setSettingsChanged] = useState(false);
-  const [syncStatus, setSyncStatus] = useState(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [filter, setFilter] = useState('All');
   const [syncConfig, setSyncConfig] = useState({
@@ -357,7 +368,7 @@ function App() {
                 <>
                   <span className="text-text-light/50">·</span>
                   <span>
-                    Next: {new Date(syncStatus.next_sync).toLocaleDateString()} {new Date(syncStatus.next_sync).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                    Next: {new Date(syncStatus?.next_sync).toLocaleDateString()} {new Date(syncStatus?.next_sync).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
                   </span>
                 </>
               )}
