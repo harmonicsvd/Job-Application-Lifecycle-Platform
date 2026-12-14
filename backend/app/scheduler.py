@@ -24,6 +24,9 @@ sync_history = {
     "next_sync": None
 }
 
+# User-specific sync status for async sync
+user_sync_status = {}  # Key: user_id, Value: status dict
+
 
 async def scheduled_sync():
     """Scheduled sync job that runs automatically for all users"""
@@ -336,3 +339,41 @@ def get_sync_status():
         ),
         "scheduler_running": scheduler.running
     }
+
+
+def get_user_sync_status(user_id: int):
+    """Get user-specific sync status for async sync"""
+    return user_sync_status.get(user_id, {
+        "status": "idle",
+        "progress": "0/0",
+        "message": "No sync in progress",
+        "saved_count": 0,
+        "error": None,
+        "started_at": None
+    })
+
+
+def update_user_sync_status(user_id: int, status: str, progress: str = None, message: str = None, saved_count: int = None, error: str = None):
+    """Update user sync status"""
+    if user_id not in user_sync_status:
+        user_sync_status[user_id] = {
+            "status": "idle",
+            "progress": "0/0",
+            "message": "",
+            "saved_count": 0,
+            "error": None,
+            "started_at": None
+        }
+    
+    if status:
+        user_sync_status[user_id]["status"] = status
+    if progress:
+        user_sync_status[user_id]["progress"] = progress
+    if message:
+        user_sync_status[user_id]["message"] = message
+    if saved_count is not None:
+        user_sync_status[user_id]["saved_count"] = saved_count
+    if error:
+        user_sync_status[user_id]["error"] = error
+    if status == "processing" and user_sync_status[user_id]["started_at"] is None:
+        user_sync_status[user_id]["started_at"] = datetime.now()
