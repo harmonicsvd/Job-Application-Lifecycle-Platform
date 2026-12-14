@@ -193,6 +193,8 @@ function App() {
         try {
           const status = await jobsApi.getUserSyncStatus();
           console.log('Sync status:', status);
+          console.log('Status.message:', status.message);
+          console.log('Status.error:', status.error);
           
           setSyncProgress(status.progress || '0/0');
           setSyncMessage(status.message || 'Processing...');
@@ -212,7 +214,9 @@ function App() {
             clearInterval(pollInterval);
             setSyncing(false);
             setSyncMessage('');
-            toast.error(status.message || 'Sync failed', {
+            const errorMessage = status.message || status.error || 'Sync failed';
+            console.log('Showing error toast:', errorMessage);
+            toast.error(errorMessage, {
               id: 'gmail-sync-error',
               duration: 5000,
             });
