@@ -1,11 +1,13 @@
 from fastapi import FastAPI
 from starlette.middleware.sessions import SessionMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import Response
 from app.database import engine, Base
 from app.api.jobs import router
 from app.api.ai import router as ai_router
 from app.api.gmail import router as gmail_router
 from app.api.auth import router as auth_router
-from app.api.user import router as user_router 
+from app.api.user import router as user_router
 from app.api.access import router as access_router
 from fastapi.middleware.cors import CORSMiddleware
 from app.scheduler import start_scheduler
@@ -37,6 +39,19 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Additional middleware to ensure CORS headers are always present
+class CORSMiddlewareForce(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        # Always add CORS headers to ensure browser accepts the response
+        response.headers["Access-Control-Allow-Origin"] = "*"
+        response.headers["Access-Control-Allow-Credentials"] = "true"
+        response.headers["Access-Control-Allow-Methods"] = "*"
+        response.headers["Access-Control-Allow-Headers"] = "*"
+        return response
+
+app.add_middleware(CORSMiddlewareForce)
 
 # Include routers
 app.include_router(router)
