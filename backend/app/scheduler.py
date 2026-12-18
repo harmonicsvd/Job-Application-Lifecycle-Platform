@@ -107,7 +107,16 @@ async def scheduled_sync():
 
                         logger.info(f"  -> Checking for existing (company + subject): '{analysis.company_name}', found: {existing is not None}")
 
-                        # If no exact match, check if there's only ONE application for this company
+                        # If no exact match, check by company + role
+                        if not existing and analysis.job_title and analysis.job_title != "Unknown":
+                            existing = db.query(JobApplication).filter(
+                                JobApplication.company == analysis.company_name,
+                                JobApplication.role == analysis.job_title,
+                                JobApplication.user_id == user.id
+                            ).first()
+                            logger.info(f"  -> Checking for existing (company + role): '{analysis.company_name}' + '{analysis.job_title}', found: {existing is not None}")
+
+                        # If still no match, check if there's only ONE application for this company
                         # and the new email doesn't have a role (likely a status update email)
                         if not existing and (not analysis.job_title or analysis.job_title == "Unknown"):
                             company_apps = db.query(JobApplication).filter(

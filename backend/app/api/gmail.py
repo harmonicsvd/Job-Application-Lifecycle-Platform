@@ -103,10 +103,19 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
                 JobApplication.email_subject == email['subject'],
                 JobApplication.user_id == user_id
             ).first()
-            
+
             print(f"  -> Checking for exact match (company + subject): '{analysis.company_name}', found: {existing is not None}")
-            
-            # If no exact match, try fuzzy matching
+
+            # If no exact match, check for company + role exact match
+            if not existing and analysis.job_title and analysis.job_title != "Unknown":
+                existing = db.query(JobApplication).filter(
+                    JobApplication.company == analysis.company_name,
+                    JobApplication.role == analysis.job_title,
+                    JobApplication.user_id == user_id
+                ).first()
+                print(f"  -> Checking for exact match (company + role): '{analysis.company_name}' + '{analysis.job_title}', found: {existing is not None}")
+
+            # If still no match, try fuzzy matching
             if not existing:
                 print(f"  -> No exact match, trying fuzzy matching...")
                 existing = find_similar_application(

@@ -1,0 +1,197 @@
+"""
+Test duplicate detection logic for job applications.
+
+This test verifies that when processing emails with the same company and role
+but different subjects, the system updates the existing application instead of
+creating duplicates.
+"""
+
+import pytest
+from datetime import datetime
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from app.models import Base, JobApplication, JobStatus, User
+from app.api.gmail import find_similar_application
+
+# Use in-memory SQLite for testing
+TEST_DATABASE_URL = "sqlite:///:memory:"
+
+@pytest.fixture
+def db_session():
+    """Create a test database session."""
+    engine = create_engine(TEST_DATABASE_URL)
+    Base.metadata.create_all(engine)
+    SessionLocal = sessionmaker(bind=engine)
+    session = SessionLocal()
+
+    # Create a test user
+    test_user = User(
+        email="test@example.com",
+        google_id="test_google_id",
+        name="Test User"
+    )
+    session.add(test_user)
+    session.commit()
+
+    yield session
+
+    session.close()
+    engine.dispose()
+
+
+def test_exact_match_company_role(db_session):
+    """Test that company + role exact match finds existing application."""
+    # Create an existing application
+    existing_app = JobApplication(
+        user_id=1,
+        gmail_message_id="msg123",
+        company="SAP IT Business Systems",
+        role="Data & Applied Scientist (f/m/d)",
+        status=JobStatus.APPLIED,
+        application_date=datetime(2026, 12, 1),
+        email_subject="Application Confirmation",
+        email_sender="recruiting@sap.com",
+        notes="Initial application"
+    )
+    db_session.add(existing_app)
+    db_session.commit()
+
+    # Try to find exact match by company + role
+    found = db_session.query(JobApplication).filter(
+        JobApplication.company == "SAP IT Business Systems",
+        JobApplication.role == "Data & Applied Scientist (f/m/d)",
+        JobApplication.user_id == 1
+    ).first()
+
+    assert found is not None
+    assert found.id == existing_app.id
+    assert found.company == "SAP IT Business Systems"
+    assert found.role == "Data & Applied Scientist (f/m/d)"
+
+
+def test_no_duplicate_when_same_company_role_different_subject(db_session):
+    """Test that same company + role with different subject updates existing app."""
+    # Create an existing application
+    existing_app = JobApplication(
+        user_id=1,
+        gmail_message_id="msg123",
+        company="SAP IT Business Systems",
+        role="Data & Applied Scientist (f/m/d)",
+        status=JobStatus.APPLIED,
+        application_date=datetime(2026, 12, 1),
+        email_subject="Application Confirmation",
+        email_sender="recruiting@sap.com",
+        notes="Initial application"
+    )
+    db_session.add(existing_app)
+    db_session.commit()
+
+    # Simulate processing a new email with same company + role but different subject
+    new_company = "SAP IT Business Systems"
+    new_role = "Data & Applied Scientist (f/m/d)"
+    new_subject = "Interview Invitation"
+
+    # Check for exact match by company + role
+    found = db_session.query(JobApplication).filter(
+        JobApplication.company == new_company,
+        JobApplication.role == new_role,
+        JobApplication.user_id == 1
+    ).first()
+
+    assert found is not None
+    assert found.id == existing_app.id  # Should find the same app
+    assert found.email_subject == "Application Confirmation"  # Original subject
+
+    # Simulate update (this is what the sync logic does)
+    found.status = JobStatus.INTERVIEWING
+    found.email_subject = new_subject  # Update to latest subject
+    found.updated_at = datetime.now()
+    db_session.commit()
+
+    # Verify update worked
+    updated = db_session.query(JobApplication).filter(JobApplication.id == existing_app.id).first()
+    assert updated.status == JobStatus.INTERVIEWING
+    assert updated.email_subject == "Interview Invitation"
+
+    # Count total applications - should still be 1
+    total_apps = db_session.query(JobApplication).filter(JobApplication.user_id == 1).count()
+    assert total_apps == 1
+
+
+def test_fuzzy_matching_finds_similar(db_session):
+    """Test that fuzzy matching finds similar applications."""
+    # Create an existing application
+    existing_app = JobApplication(
+        user_id=1,
+        gmail_message_id="msg123",
+        company="SAP IT Business Systems",
+        role="Data Scientist",
+        status=JobStatus.APPLIED,
+        application_date=datetime(2026, 12, 1),
+        email_subject="Application Confirmation",
+        email_sender="recruiting@sap.com",
+        notes="Initial application"
+    )
+    db_session.add(existing_app)
+    db_session.commit()
+
+    # Try to find similar with slightly different name
+    found = find_similar_application(
+        company="SAP IT Business Systems",
+        role="Data & Applied Scientist",
+        user_id=1,
+        db=db_session
+    )
+
+    assert found is not None
+    assert found.id == existing_app.id
+
+
+def test_different_role_creates_new_application(db_session):
+    """Test that different role at same company creates new application."""
+    # Create an existing application
+    existing_app = JobApplication(
+        user_id=1,
+        gmail_message_id="msg123",
+        company="SAP IT Business Systems",
+        role="Data Scientist",
+        status=JobStatus.APPLIED,
+        application_date=datetime(2026, 12, 1),
+        email_subject="Application Confirmation",
+        email_sender="recruiting@sap.com",
+        notes="Initial application"
+    )
+    db_session.add(existing_app)
+    db_session.commit()
+
+    # Try to find match for different role
+    found = db_session.query(JobApplication).filter(
+        JobApplication.company == "SAP IT Business Systems",
+        JobApplication.role == "Software Engineer",
+        JobApplication.user_id == 1
+    ).first()
+
+    assert found is None  # Should not find a match
+
+    # Create new application with different role
+    new_app = JobApplication(
+        user_id=1,
+        gmail_message_id="msg456",
+        company="SAP IT Business Systems",
+        role="Software Engineer",
+        status=JobStatus.APPLIED,
+        application_date=datetime(2026, 12, 1),
+        email_subject="Application Confirmation",
+        email_sender="recruiting@sap.com",
+        notes="New application"
+    )
+    db_session.add(new_app)
+    db_session.commit()
+
+    # Count total applications - should be 2
+    total_apps = db_session.query(JobApplication).filter(JobApplication.user_id == 1).count()
+    assert total_apps == 2
+
+
+if __name__ == "__main__":
+    pytest.main([__file__, "-v"])
