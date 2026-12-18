@@ -96,39 +96,49 @@ class EmailProcessor:
         analyzed_emails = []
         seen_companies = set()  # Track companies seen in this sync session
 
-        # Process Gmail batches as they arrive
-        for gmail_batch in self.gmail_service.get_recent_emails_streaming(days_back, max_results, gmail_batch_size):
-            print(f"[Processor] Processing Gmail batch of {len(gmail_batch)} emails")
+        try:
+            # Process Gmail batches as they arrive
+            for gmail_batch in self.gmail_service.get_recent_emails_streaming(days_back, max_results, gmail_batch_size):
+                print(f"[Processor] Processing Gmail batch of {len(gmail_batch)} emails")
 
-            # Prepare emails for Groq analysis
-            email_data = [
-                {
-                    'subject': email['subject'],
-                    'sender': email['sender'],
-                    'body': email['body'],
-                    'date': email['date']
-                }
-                for email in gmail_batch
-            ]
+                # Prepare emails for Groq analysis
+                email_data = [
+                    {
+                        'subject': email['subject'],
+                        'sender': email['sender'],
+                        'body': email['body'],
+                        'date': email['date']
+                    }
+                    for email in gmail_batch
+                ]
 
-            # Analyze this batch with Groq
-            print(f"[Processor] Analyzing {len(email_data)} emails with Groq...")
-            analyses = self.ai_service.analyze_emails_batch(email_data, groq_batch_size, seen_companies)
+                # Analyze this batch with Groq
+                print(f"[Processor] Analyzing {len(email_data)} emails with Groq...")
+                analyses = self.ai_service.analyze_emails_batch(email_data, groq_batch_size, seen_companies)
 
-            # Combine results
-            for email, analysis in zip(gmail_batch, analyses):
-                analyzed_emails.append({
-                    'email': email,
-                    'analysis': analysis
-                })
+                # Combine results
+                for email, analysis in zip(gmail_batch, analyses):
+                    analyzed_emails.append({
+                        'email': email,
+                        'analysis': analysis
+                    })
 
-                if analysis.is_job_related:
-                    print(f"[Processor] ✓ {email['subject'][:40]}... - {analysis.email_type} - {analysis.company_name}")
-                    # Track companies seen
-                    if analysis.company_name:
-                        seen_companies.add(analysis.company_name)
-                elif "error" in str(analysis.reasoning).lower():
-                    print(f"[Processor] ✗ {email['subject'][:40]}... - ERROR: {analysis.reasoning[:50]}")
+                    if analysis.is_job_related:
+                        print(f"[Processor] ✓ {email['subject'][:40]}... - {analysis.email_type} - {analysis.company_name}")
+                        # Track companies seen
+                        if analysis.company_name:
+                            seen_companies.add(analysis.company_name)
+                    elif "error" in str(analysis.reasoning).lower():
+                        print(f"[Processor] ✗ {email['subject'][:40]}... - ERROR: {analysis.reasoning[:50]}")
 
-        print(f"[Processor] Streaming complete: Analyzed {len(analyzed_emails)} emails total")
+            print(f"[Processor] Streaming complete: Analyzed {len(analyzed_emails)} emails total")
+        except Exception as e:
+            # If quota error occurs, return partial results instead of failing completely
+            error_str = str(e)
+            if "Rate limit reached" in error_str or "Quota exceeded" in error_str:
+                print(f"[Processor] Quota error during streaming, returning {len(analyzed_emails)} partial results")
+            else:
+                print(f"[Processor] Error during streaming: {e}")
+                raise
+
         return analyzed_emails
