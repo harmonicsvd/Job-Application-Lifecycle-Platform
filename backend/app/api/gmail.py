@@ -76,9 +76,10 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
         for idx, item in enumerate(job_emails):
             email = item['email']
             analysis = item['analysis']
-            
+
             # Update progress
             update_user_sync_status(user_id, None, f"{idx+1}/{len(job_emails)}", f"Processing email {idx+1}/{len(job_emails)}...")
+            print(f"[Sync] Processing email {idx+1}/{len(job_emails)}: {email['subject'][:40]}...")
             
             # Skip if already processed this Gmail message
             if email['id'] in processed_message_ids:
@@ -137,6 +138,8 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
                 )
                 if existing:
                     print(f"  -> Found similar application (company: {existing.company}, role: {existing.role})")
+                else:
+                    print(f"  -> No similar application found, will create new")
             
             # Create new job application
             # Convert application date if available
@@ -233,11 +236,15 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
             update_user_sync_status(user_id, None, None, None, len(saved_applications))
         
         # Mark as completed
+        print(f"[Sync] Processing complete. Total job emails: {len(job_emails)}, Saved: {len(saved_applications)}")
         update_user_sync_status(user_id, "completed", f"{len(job_emails)}/{len(job_emails)}", f"Sync completed! Found {len(saved_applications)} job applications", len(saved_applications))
+        print(f"[Sync] Status updated to 'completed'")
         
     except Exception as e:
         error_str = str(e)
-        print(f"Background sync error: {e}")
+        print(f"[Sync] Background sync error: {e}")
+        import traceback
+        traceback.print_exc()
         
         # Detect quota errors
         if "Quota exceeded" in error_str or "rateLimitExceeded" in error_str or "Rate limit reached" in error_str:
