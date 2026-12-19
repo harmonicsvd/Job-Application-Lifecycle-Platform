@@ -59,14 +59,14 @@ class EmailProcessor:
         print(f"[Processor] Analyzed {len(analyzed_emails)} emails total")
         return analyzed_emails
         
-    async def get_job_applications_only(self, days_back: int = 7, max_results: int = 50, batch_size: int = 5) -> List[Dict]:
+    async def get_job_applications_only(self, days_back: int = 7, max_results: int = 50, batch_size: int = 5) -> tuple[List[Dict], bool]:
         """
         Fetch and analyze emails in streaming batches, return only job-related ones
 
         Returns:
-            List of job application emails with LLM analysis
+            Tuple of (list of job application emails with LLM analysis, quota_hit_flag)
         """
-        analyzed_emails = await self.fetch_and_analyze_emails_streaming(days_back, max_results, batch_size)
+        analyzed_emails, quota_hit = await self.fetch_and_analyze_emails_streaming(days_back, max_results, batch_size)
 
         # Filter for job-related only
         job_emails = [
@@ -74,9 +74,9 @@ class EmailProcessor:
             if item['analysis'] and item['analysis'].is_job_related
         ]
 
-        return job_emails
+        return job_emails, quota_hit
 
-    async def fetch_and_analyze_emails_streaming(self, days_back: int = 7, max_results: int = 50, groq_batch_size: int = 3, gmail_batch_size: int = 30) -> List[Dict]:
+    async def fetch_and_analyze_emails_streaming(self, days_back: int = 7, max_results: int = 50, groq_batch_size: int = 3, gmail_batch_size: int = 30) -> tuple[List[Dict], bool]:
         """
         Fetch and analyze emails in streaming batches to avoid rate limits
         Processes Gmail batches immediately with Groq instead of waiting for all emails
@@ -88,13 +88,14 @@ class EmailProcessor:
             gmail_batch_size: Number of emails per Gmail batch
 
         Returns:
-            List of dictionaries with email data + LLM analysis
+            Tuple of (list of dictionaries with email data + LLM analysis, quota_hit_flag)
         """
         print(f"[Processor] Starting streaming fetch-and-analyze...")
         print(f"[Processor] Gmail batch size: {gmail_batch_size}, Groq batch size: {groq_batch_size}")
 
         analyzed_emails = []
         seen_companies = set()  # Track companies seen in this sync session
+        quota_hit = False
 
         try:
             # Process Gmail batches as they arrive
@@ -137,8 +138,9 @@ class EmailProcessor:
             error_str = str(e)
             if "Rate limit reached" in error_str or "Quota exceeded" in error_str:
                 print(f"[Processor] Quota error during streaming, returning {len(analyzed_emails)} partial results")
+                quota_hit = True
             else:
                 print(f"[Processor] Error during streaming: {e}")
                 raise
 
-        return analyzed_emails
+        return analyzed_emails, quota_hit

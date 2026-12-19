@@ -57,6 +57,7 @@ async def scheduled_sync():
 
             total_emails = 0
             total_applications = 0
+            any_quota_hit = False
 
             for user in users_with_tokens:
                 logger.info(f"Syncing for user: {user.email}")
@@ -77,8 +78,10 @@ async def scheduled_sync():
                     logger.info(f"User {user.email}: Found {len(processed_message_ids)} already processed message IDs")
 
                     # Fetch and analyze emails, filter for job applications only
-                    job_emails = await processor.get_job_applications_only(days_back=days_back, max_results=max_results, batch_size=5)
-                    logger.info(f"User {user.email}: Found {len(job_emails)} job-related emails")
+                    job_emails, quota_hit = await processor.get_job_applications_only(days_back=days_back, max_results=max_results, batch_size=5)
+                    logger.info(f"User {user.email}: Found {len(job_emails)} job-related emails (quota_hit={quota_hit})")
+                    if quota_hit:
+                        any_quota_hit = True
 
                     from app.schemas_ai import EmailType
                     from app.models import JobStatus
@@ -261,10 +264,16 @@ async def scheduled_sync():
             # Update sync history
             sync_history["last_sync"] = datetime.now()
             sync_history["last_sync_status"] = "success"
-            sync_history["last_sync_message"] = (
-                f"Synced {total_emails} emails across {len(users_with_tokens)} users, "
-                f"found {total_applications} job applications"
-            )
+            if any_quota_hit:
+                sync_history["last_sync_message"] = (
+                    f"Partial sync: {total_emails} emails across {len(users_with_tokens)} users, "
+                    f"found {total_applications} job applications (hit Groq quota, remaining emails not processed)"
+                )
+            else:
+                sync_history["last_sync_message"] = (
+                    f"Synced {total_emails} emails across {len(users_with_tokens)} users, "
+                    f"found {total_applications} job applications"
+                )
 
             logger.info(f"Scheduled sync completed: {sync_history['last_sync_message']}")
 
