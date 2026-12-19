@@ -97,16 +97,26 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
                 print(f"  -> Skipping (missing company or role - requires review)")
                 continue
             
-            # Check for exact match first (company + subject)
-            existing = db.query(JobApplication).filter(
-                JobApplication.company == analysis.company_name,
-                JobApplication.email_subject == email['subject'],
-                JobApplication.user_id == user_id
-            ).first()
+            # Check for exact match first (company + subject + role) - most precise
+            if analysis.job_title and analysis.job_title != "Unknown":
+                existing = db.query(JobApplication).filter(
+                    JobApplication.company == analysis.company_name,
+                    JobApplication.email_subject == email['subject'],
+                    JobApplication.role == analysis.job_title,
+                    JobApplication.user_id == user_id
+                ).first()
+                print(f"  -> Checking for exact match (company + subject + role): '{analysis.company_name}' + '{analysis.job_title}', found: {existing is not None}")
 
-            print(f"  -> Checking for exact match (company + subject): '{analysis.company_name}', found: {existing is not None}")
+            # If no exact match, check company + subject
+            if not existing:
+                existing = db.query(JobApplication).filter(
+                    JobApplication.company == analysis.company_name,
+                    JobApplication.email_subject == email['subject'],
+                    JobApplication.user_id == user_id
+                ).first()
+                print(f"  -> Checking for exact match (company + subject): '{analysis.company_name}', found: {existing is not None}")
 
-            # If no exact match, check for company + role exact match
+            # If still no match, check for company + role exact match
             if not existing and analysis.job_title and analysis.job_title != "Unknown":
                 existing = db.query(JobApplication).filter(
                     JobApplication.company == analysis.company_name,
