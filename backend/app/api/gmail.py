@@ -107,16 +107,7 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
                 ).first()
                 print(f"  -> Checking for exact match (company + subject + role): '{analysis.company_name}' + '{analysis.job_title}', found: {existing is not None}")
 
-            # If no exact match, check company + subject
-            if not existing:
-                existing = db.query(JobApplication).filter(
-                    JobApplication.company == analysis.company_name,
-                    JobApplication.email_subject == email['subject'],
-                    JobApplication.user_id == user_id
-                ).first()
-                print(f"  -> Checking for exact match (company + subject): '{analysis.company_name}', found: {existing is not None}")
-
-            # If still no match, check for company + role exact match
+            # If no exact match, check for company + role exact match (same role, different subject)
             if not existing and analysis.job_title and analysis.job_title != "Unknown":
                 existing = db.query(JobApplication).filter(
                     JobApplication.company == analysis.company_name,
@@ -124,6 +115,15 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
                     JobApplication.user_id == user_id
                 ).first()
                 print(f"  -> Checking for exact match (company + role): '{analysis.company_name}' + '{analysis.job_title}', found: {existing is not None}")
+
+            # If still no match and role is unknown, check company + subject (for status updates without role)
+            if not existing and (not analysis.job_title or analysis.job_title == "Unknown"):
+                existing = db.query(JobApplication).filter(
+                    JobApplication.company == analysis.company_name,
+                    JobApplication.email_subject == email['subject'],
+                    JobApplication.user_id == user_id
+                ).first()
+                print(f"  -> Checking for exact match (company + subject) [role unknown]: '{analysis.company_name}', found: {existing is not None}")
 
             # If still no match, try fuzzy matching
             if not existing:

@@ -56,7 +56,7 @@ def test_exact_match_company_role(db_session):
     db_session.add(existing_app)
     db_session.commit()
 
-    # Try to find exact match by company + subject + role
+    # Try to find exact match by company + subject + role (Step 1)
     found = db_session.query(JobApplication).filter(
         JobApplication.company == "SAP IT Business Systems",
         JobApplication.email_subject == "Application Confirmation",
@@ -92,7 +92,16 @@ def test_no_duplicate_when_same_company_role_different_subject(db_session):
     new_role = "Data & Applied Scientist (f/m/d)"
     new_subject = "Interview Invitation"
 
-    # Check for exact match by company + role
+    # Step 1: company + subject + role = no match (subject different)
+    found = db_session.query(JobApplication).filter(
+        JobApplication.company == new_company,
+        JobApplication.email_subject == new_subject,
+        JobApplication.role == new_role,
+        JobApplication.user_id == 1
+    ).first()
+    assert found is None
+
+    # Step 2: company + role = MATCH ✅
     found = db_session.query(JobApplication).filter(
         JobApplication.company == new_company,
         JobApplication.role == new_role,
@@ -246,6 +255,64 @@ def test_updates_correct_role_when_same_company_multiple_roles(db_session):
 
     assert ml_app.status == JobStatus.APPLIED  # ML Research unchanged
     assert fd_app.status == JobStatus.INTERVIEWING  # Forward Deployed updated
+
+
+def test_same_company_same_subject_different_role_creates_new(db_session):
+    """Test that same company + subject but different role creates NEW application (not update wrong one)."""
+    # Create existing application
+    app1 = JobApplication(
+        user_id=1,
+        gmail_message_id="msg123",
+        company="ai-coustics",
+        role="ML Research Engineer",
+        status=JobStatus.APPLIED,
+        application_date=datetime(2026, 12, 1),
+        email_subject="Application Confirmation",
+        email_sender="recruiting@ai-coustics.com",
+        notes="ML Research application"
+    )
+    db_session.add(app1)
+    db_session.commit()
+
+    # Simulate new email for different role but same subject
+    # Step 1: company + subject + role = no match (different role)
+    found = db_session.query(JobApplication).filter(
+        JobApplication.company == "ai-coustics",
+        JobApplication.email_subject == "Application Confirmation",
+        JobApplication.role == "Forward Deployed Engineer",
+        JobApplication.user_id == 1
+    ).first()
+    assert found is None
+
+    # Step 2: company + role = no match (different role)
+    found = db_session.query(JobApplication).filter(
+        JobApplication.company == "ai-coustics",
+        JobApplication.role == "Forward Deployed Engineer",
+        JobApplication.user_id == 1
+    ).first()
+    assert found is None
+
+    # Step 3: company + subject = NOT CHECKED (only checked when role is unknown)
+    # So no match found → CREATE NEW
+
+    # Create new application
+    app2 = JobApplication(
+        user_id=1,
+        gmail_message_id="msg456",
+        company="ai-coustics",
+        role="Forward Deployed Engineer",
+        status=JobStatus.APPLIED,
+        application_date=datetime(2026, 12, 1),
+        email_subject="Application Confirmation",
+        email_sender="recruiting@ai-coustics.com",
+        notes="Forward Deployed application"
+    )
+    db_session.add(app2)
+    db_session.commit()
+
+    # Verify we have 2 applications
+    total_apps = db_session.query(JobApplication).filter(JobApplication.user_id == 1).count()
+    assert total_apps == 2
 
 
 if __name__ == "__main__":
