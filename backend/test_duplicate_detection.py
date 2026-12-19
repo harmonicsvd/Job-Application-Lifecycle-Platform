@@ -129,7 +129,7 @@ def test_no_duplicate_when_same_company_role_different_subject(db_session):
 
 
 def test_fuzzy_matching_finds_similar(db_session):
-    """Test that fuzzy matching finds similar applications."""
+    """Test that fuzzy matching finds similar applications when company name varies."""
     # Create an existing application
     existing_app = JobApplication(
         user_id=1,
@@ -145,16 +145,47 @@ def test_fuzzy_matching_finds_similar(db_session):
     db_session.add(existing_app)
     db_session.commit()
 
-    # Try to find similar with slightly different name
+    # Try to find similar with slightly different company name (typo/variation)
+    # Fuzzy matching is for when company name varies, not when role varies
     found = find_similar_application(
-        company="SAP IT Business Systems",
-        role="Data & Applied Scientist",
+        company="SAP IT Business System",  # Slightly different (missing 's')
+        role="Data Scientist",
         user_id=1,
         db=db_session
     )
 
     assert found is not None
     assert found.id == existing_app.id
+
+
+def test_fuzzy_matching_does_not_match_different_roles(db_session):
+    """Test that fuzzy matching does NOT match different roles at same company."""
+    # Create an existing application
+    existing_app = JobApplication(
+        user_id=1,
+        gmail_message_id="msg123",
+        company="ai-coustics",
+        role="ML Research Engineer (Audio)",
+        status=JobStatus.APPLIED,
+        application_date=datetime(2026, 12, 1),
+        email_subject="Application Confirmation",
+        email_sender="recruiting@ai-coustics.com",
+        notes="ML Research application"
+    )
+    db_session.add(existing_app)
+    db_session.commit()
+
+    # Simulate fuzzy matching with same company but different role
+    # Should NOT match because exact company match skips fuzzy matching
+    found = find_similar_application(
+        company="ai-coustics",  # Same company
+        role="Forward Deployed Engineer (Audio & Voice AI)",  # Different role
+        user_id=1,
+        db=db_session
+    )
+
+    # Should NOT match because exact company match skips fuzzy matching
+    assert found is None
 
 
 def test_different_role_creates_new_application(db_session):
