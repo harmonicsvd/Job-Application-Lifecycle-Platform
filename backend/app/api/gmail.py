@@ -68,8 +68,8 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
         print(f"Found {len(processed_message_ids)} already processed message IDs")
         
         # Fetch and analyze emails, filter for job applications only
-        job_emails = await processor.get_job_applications_only(days_back=days_back, max_results=max_results, batch_size=batch_size)
-        print(f"Found {len(job_emails)} job-related emails")
+        job_emails, quota_hit = await processor.get_job_applications_only(days_back=days_back, max_results=max_results, batch_size=batch_size)
+        print(f"Found {len(job_emails)} job-related emails, quota_hit={quota_hit}")
         
         update_user_sync_status(user_id, None, f"0/{len(job_emails)}", f"Processing {len(job_emails)} emails...")
         
@@ -235,17 +235,29 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
             saved_applications.append(new_application)
             update_user_sync_status(user_id, None, None, None, len(saved_applications))
         
-        # Mark as completed
-        print(f"[Sync] Processing complete. Total job emails: {len(job_emails)}, Saved: {len(saved_applications)}")
-        update_user_sync_status(user_id, "completed", f"{len(job_emails)}/{len(job_emails)}", f"Sync completed! Found {len(saved_applications)} job applications", len(saved_applications))
-        print(f"[Sync] Status updated to 'completed'")
+        # Mark as completed or partial/error based on quota
+        print(f"[Sync] Processing complete. Total job emails: {len(job_emails)}, Saved: {len(saved_applications)}, quota_hit={quota_hit}")
+
+        if quota_hit:
+            if len(saved_applications) == 0:
+                # Quota hit but no results processed - show error
+                update_user_sync_status(user_id, "error", f"{len(job_emails)}/{len(job_emails)}", "Groq quota exceeded. No emails were processed. Please wait for quota reset or change API key.", len(saved_applications), "groq_quota_exceeded:tpd")
+                print(f"[Sync] Status updated to 'error' (quota hit, no results)")
+            else:
+                # Quota hit but some results processed - show partial success
+                update_user_sync_status(user_id, "completed", f"{len(job_emails)}/{len(job_emails)}", f"Partial sync: Found {len(saved_applications)} job applications before hitting Groq quota. Sync again later to process remaining emails.", len(saved_applications))
+                print(f"[Sync] Status updated to 'completed' (partial)")
+        else:
+            # Normal completion
+            update_user_sync_status(user_id, "completed", f"{len(job_emails)}/{len(job_emails)}", f"Sync completed! Found {len(saved_applications)} job applications", len(saved_applications))
+            print(f"[Sync] Status updated to 'completed'")
         
     except Exception as e:
         error_str = str(e)
         print(f"[Sync] Background sync error: {e}")
         import traceback
         traceback.print_exc()
-        
+
         # Detect quota errors
         if "Quota exceeded" in error_str or "rateLimitExceeded" in error_str or "Rate limit reached" in error_str:
             if "gmail.googleapis.com" in error_str:
