@@ -113,7 +113,7 @@ async def scheduled_sync():
                             existing = db.query(JobApplication).filter(
                                 JobApplication.company == analysis.company_name,
                                 JobApplication.role == analysis.job_title,
-                                JobApplication.user_id = user.id
+                                JobApplication.user_id == user.id
                             ).first()
                             logger.info(f"  -> Checking for existing (company + role): '{analysis.company_name}' + '{analysis.job_title}', found: {existing is not None}")
 
