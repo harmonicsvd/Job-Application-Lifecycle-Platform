@@ -40,7 +40,7 @@ def db_session():
 
 
 def test_exact_match_company_role(db_session):
-    """Test that company + role exact match finds existing application."""
+    """Test that company + subject + role exact match finds existing application."""
     # Create an existing application
     existing_app = JobApplication(
         user_id=1,
@@ -56,9 +56,10 @@ def test_exact_match_company_role(db_session):
     db_session.add(existing_app)
     db_session.commit()
 
-    # Try to find exact match by company + role
+    # Try to find exact match by company + subject + role
     found = db_session.query(JobApplication).filter(
         JobApplication.company == "SAP IT Business Systems",
+        JobApplication.email_subject == "Application Confirmation",
         JobApplication.role == "Data & Applied Scientist (f/m/d)",
         JobApplication.user_id == 1
     ).first()
@@ -191,6 +192,60 @@ def test_different_role_creates_new_application(db_session):
     # Count total applications - should be 2
     total_apps = db_session.query(JobApplication).filter(JobApplication.user_id == 1).count()
     assert total_apps == 2
+
+
+def test_updates_correct_role_when_same_company_multiple_roles(db_session):
+    """Test that when user has multiple roles at same company, the correct one is updated based on role."""
+    # Create two applications at same company with different roles
+    app1 = JobApplication(
+        user_id=1,
+        gmail_message_id="msg123",
+        company="ai-coustics",
+        role="ML Research Engineer",
+        status=JobStatus.APPLIED,
+        application_date=datetime(2026, 12, 1),
+        email_subject="Application Confirmation - ML Research",
+        email_sender="recruiting@ai-coustics.com",
+        notes="ML Research application"
+    )
+    app2 = JobApplication(
+        user_id=1,
+        gmail_message_id="msg456",
+        company="ai-coustics",
+        role="Forward Deployed Engineer",
+        status=JobStatus.APPLIED,
+        application_date=datetime(2026, 12, 1),
+        email_subject="Application Confirmation - Forward Deployed",
+        email_sender="recruiting@ai-coustics.com",
+        notes="Forward Deployed application"
+    )
+    db_session.add(app1)
+    db_session.add(app2)
+    db_session.commit()
+
+    # Simulate updating Forward Deployed Engineer status
+    # Should match company + subject + role
+    found = db_session.query(JobApplication).filter(
+        JobApplication.company == "ai-coustics",
+        JobApplication.email_subject == "Application Confirmation - Forward Deployed",
+        JobApplication.role == "Forward Deployed Engineer",
+        JobApplication.user_id == 1
+    ).first()
+
+    assert found is not None
+    assert found.id == app2.id  # Should find the Forward Deployed app, not ML Research
+    assert found.role == "Forward Deployed Engineer"
+
+    # Update status
+    found.status = JobStatus.INTERVIEWING
+    db_session.commit()
+
+    # Verify only Forward Deployed was updated
+    ml_app = db_session.query(JobApplication).filter(JobApplication.id == app1.id).first()
+    fd_app = db_session.query(JobApplication).filter(JobApplication.id == app2.id).first()
+
+    assert ml_app.status == JobStatus.APPLIED  # ML Research unchanged
+    assert fd_app.status == JobStatus.INTERVIEWING  # Forward Deployed updated
 
 
 if __name__ == "__main__":
