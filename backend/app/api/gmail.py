@@ -68,7 +68,13 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
         print(f"Found {len(processed_message_ids)} already processed message IDs")
         
         # Fetch and analyze emails, filter for job applications only
-        job_emails, quota_hit = await processor.get_job_applications_only(days_back=days_back, max_results=max_results, batch_size=batch_size)
+        def _scan_progress(done: int, total: int, message: str):
+            update_user_sync_status(user_id, None, f"{done}/{total}", message)
+
+        job_emails, quota_hit = await processor.get_job_applications_only(
+            days_back=days_back, max_results=max_results, batch_size=batch_size,
+            progress_callback=_scan_progress
+        )
         print(f"Found {len(job_emails)} job-related emails, quota_hit={quota_hit}")
         
         update_user_sync_status(user_id, None, f"0/{len(job_emails)}", f"Processing {len(job_emails)} emails...")

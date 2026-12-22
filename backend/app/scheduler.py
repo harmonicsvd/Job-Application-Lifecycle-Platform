@@ -41,8 +41,15 @@ def _fetch_job_emails_in_thread(user_id: int, days_back: int, max_results: int):
     thread_db = SessionLocal()
     try:
         processor = EmailProcessor(user_id=user_id, db=thread_db)
+
+        def _scan_progress(done: int, total: int, message: str):
+            update_user_sync_status(user_id, None, f"{done}/{total}", message)
+
         return asyncio.run(
-            processor.get_job_applications_only(days_back=days_back, max_results=max_results, batch_size=5)
+            processor.get_job_applications_only(
+                days_back=days_back, max_results=max_results, batch_size=5,
+                progress_callback=_scan_progress
+            )
         )
     finally:
         thread_db.close()
@@ -82,6 +89,7 @@ async def scheduled_sync():
             for user in users_with_tokens:
                 logger.info(f"Syncing for user: {user.email}")
                 user_saved_count = 0
+                update_user_sync_status(user.id, "processing", "0/0", "Starting scheduled sync...")
                 try:
                     # Get already processed Gmail message IDs for this user
                     from app.models import JobApplication
@@ -258,9 +266,14 @@ async def scheduled_sync():
                     total_emails += len(job_emails)
                     total_applications += user_saved_count
                     logger.info(f"User {user.email}: {len(job_emails)} job-related emails, {user_saved_count} applications saved")
+                    if quota_hit:
+                        update_user_sync_status(user.id, "completed", f"{len(job_emails)}/{len(job_emails)}", f"Partial sync: {user_saved_count} applications found before hitting Groq quota", user_saved_count)
+                    else:
+                        update_user_sync_status(user.id, "completed", f"{len(job_emails)}/{len(job_emails)}", f"Scheduled sync completed: {user_saved_count} applications", user_saved_count)
                 except Exception as e:
                     error_str = str(e)
                     logger.error(f"Failed to sync for user {user.email}: {e}")
+                    update_user_sync_status(user.id, "error", None, f"Scheduled sync failed: {error_str}", None, "scheduled_sync_error")
 
                     # Detect quota errors (both Gmail and Groq)
                     if "Quota exceeded" in error_str or "rateLimitExceeded" in error_str or "Rate limit reached" in error_str:
