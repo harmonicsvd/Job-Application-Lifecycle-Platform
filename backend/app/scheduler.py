@@ -1,10 +1,10 @@
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
-from app.services.email_processor import EmailProcessor
 from app.database import SessionLocal
 from app.models import JobApplication
 import os
+import asyncio
 from datetime import datetime, timezone
 import logging
 
@@ -26,6 +26,26 @@ sync_history = {
 
 # User-specific sync status for async sync
 user_sync_status = {}  # Key: user_id, Value: status dict
+
+
+def _fetch_job_emails_in_thread(user_id: int, days_back: int, max_results: int):
+    """Fetch and analyze emails in a worker thread.
+
+    The Gmail/Groq calls are synchronous and would block the event loop
+    for minutes if awaited directly. Uses its own DB session since the
+    shared session is not thread-safe.
+    """
+    from app.database import SessionLocal
+    from app.services.email_processor import EmailProcessor
+
+    thread_db = SessionLocal()
+    try:
+        processor = EmailProcessor(user_id=user_id, db=thread_db)
+        return asyncio.run(
+            processor.get_job_applications_only(days_back=days_back, max_results=max_results, batch_size=5)
+        )
+    finally:
+        thread_db.close()
 
 
 async def scheduled_sync():
@@ -63,9 +83,6 @@ async def scheduled_sync():
                 logger.info(f"Syncing for user: {user.email}")
                 user_saved_count = 0
                 try:
-                    # Create email processor with user_id and db session
-                    processor = EmailProcessor(user_id=user.id, db=db)
-
                     # Get already processed Gmail message IDs for this user
                     from app.models import JobApplication
                     processed_message_ids = set(
@@ -77,8 +94,10 @@ async def scheduled_sync():
                     )
                     logger.info(f"User {user.email}: Found {len(processed_message_ids)} already processed message IDs")
 
-                    # Fetch and analyze emails, filter for job applications only
-                    job_emails, quota_hit = await processor.get_job_applications_only(days_back=days_back, max_results=max_results, batch_size=5)
+                    # Fetch and analyze emails in a worker thread (blocking Gmail/Groq calls)
+                    job_emails, quota_hit = await asyncio.to_thread(
+                        _fetch_job_emails_in_thread, user.id, days_back, max_results
+                    )
                     logger.info(f"User {user.email}: Found {len(job_emails)} job-related emails (quota_hit={quota_hit})")
                     if quota_hit:
                         any_quota_hit = True
