@@ -226,58 +226,75 @@ class GmailService:
         total_fetched = 0
         batch_number = 0
         
+        retries = 0
         try:
             while total_fetched < max_results:
                 batch_number += 1
                 # Calculate how many to fetch in this batch
                 remaining = max_results - total_fetched
                 current_batch_size = min(batch_size, remaining)
-                
+
                 print(f"[Gmail] Streaming Batch {batch_number}: Fetching {current_batch_size} emails (total: {total_fetched}/{max_results})")
-                
-                # Fetch message IDs for this batch
-                results = self.service.users().messages().list(
-                    userId='me',
-                    q=query,
-                    maxResults=current_batch_size,
-                    pageToken=page_token
-                ).execute()
-                
-                messages = results.get('messages', [])
-                if not messages:
-                    print(f"[Gmail] No more messages found")
-                    break
-                
-                print(f"[Gmail] Streaming Batch {batch_number}: Found {len(messages)} message IDs")
-                
-                # Fetch email details for this batch
-                batch_emails = []
-                for msg in messages:
-                    email_data = self._get_email_details(msg['id'])
-                    if email_data:
-                        batch_emails.append(email_data)
-                        total_fetched += 1
-                    # Small delay between individual email fetches
-                    time.sleep(0.1)
-                
+
+                try:
+                    # Fetch message IDs for this batch
+                    results = self.service.users().messages().list(
+                        userId='me',
+                        q=query,
+                        maxResults=current_batch_size,
+                        pageToken=page_token
+                    ).execute()
+
+                    messages = results.get('messages', [])
+                    if not messages:
+                        print(f"[Gmail] No more messages found")
+                        break
+
+                    print(f"[Gmail] Streaming Batch {batch_number}: Found {len(messages)} message IDs")
+
+                    # Fetch email details for this batch
+                    batch_emails = []
+                    for msg in messages:
+                        email_data = self._get_email_details(msg['id'])
+                        if email_data:
+                            batch_emails.append(email_data)
+                        # Small delay between individual email fetches
+                        time.sleep(0.1)
+                    total_fetched += len(batch_emails)
+                except Exception as e:
+                    # Transient failures (e.g. broken pipe on a stale keep-alive
+                    # connection during long Groq waits) - retry the batch
+                    retries += 1
+                    print(f"[Gmail] Batch {batch_number} fetch failed: {e} (retry {retries}/2)")
+                    if retries >= 2:
+                        print("[Gmail] Too many failures, stopping stream early")
+                        break
+                    try:
+                        self.service = build('gmail', 'v1', credentials=self.creds)
+                    except Exception:
+                        pass
+                    time.sleep(2)
+                    continue
+                retries = 0
+
                 print(f"[Gmail] Streaming Batch {batch_number}: Yielding {len(batch_emails)} emails")
                 yield batch_emails
-                
+
                 # Check if we need to fetch more
                 if total_fetched >= max_results:
                     break
-                
+
                 # Get next page token for pagination
                 page_token = results.get('nextPageToken')
                 if not page_token:
                     print(f"[Gmail] No more pages available")
                     break
-                
+
                 # Cooldown before next batch to respect Gmail quota
                 print(f"[Gmail] Waiting {cooldown_seconds} seconds for Gmail quota cooldown...")
                 time.sleep(cooldown_seconds)
-                    
+
             print(f"[Gmail] Streaming complete: Fetched {total_fetched} emails total")
-            
+
         except Exception as e:
             print(f"Error in streaming fetch: {e}")

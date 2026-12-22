@@ -89,7 +89,7 @@ async def scheduled_sync():
             for user in users_with_tokens:
                 logger.info(f"Syncing for user: {user.email}")
                 user_saved_count = 0
-                update_user_sync_status(user.id, "processing", "0/0", "Starting scheduled sync...")
+                update_user_sync_status(user.id, "processing", f"0/{max_results}", "Starting scheduled sync...")
                 try:
                     # Get already processed Gmail message IDs for this user
                     from app.models import JobApplication

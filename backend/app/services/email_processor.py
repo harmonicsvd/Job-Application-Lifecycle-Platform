@@ -115,7 +115,16 @@ class EmailProcessor:
 
                 # Analyze this batch with Groq
                 print(f"[Processor] Analyzing {len(email_data)} emails with Groq...")
-                analyses = self.ai_service.analyze_emails_batch(email_data, groq_batch_size, seen_companies)
+                base_done = len(analyzed_emails)
+
+                def _groq_progress(local_done: int, _total: int, message: str):
+                    if progress_callback:
+                        progress_callback(min(base_done + local_done, max_results), max_results, message)
+
+                analyses = self.ai_service.analyze_emails_batch(
+                    email_data, groq_batch_size, seen_companies,
+                    progress_callback=_groq_progress if progress_callback else None
+                )
 
                 # Combine results
                 for email, analysis in zip(gmail_batch, analyses):
@@ -131,10 +140,6 @@ class EmailProcessor:
                             seen_companies.add(analysis.company_name)
                     elif "error" in str(analysis.reasoning).lower():
                         print(f"[Processor] ✗ {email['subject'][:40]}... - ERROR: {analysis.reasoning[:50]}")
-
-                if progress_callback:
-                    done = len(analyzed_emails)
-                    progress_callback(done, max_results, f"Scanning emails... {done}/{max_results}")
 
             print(f"[Processor] Streaming complete: Analyzed {len(analyzed_emails)} emails total")
         except Exception as e:
