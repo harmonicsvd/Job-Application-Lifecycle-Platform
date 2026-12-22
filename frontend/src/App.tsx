@@ -201,6 +201,7 @@ function App() {
       setSyncCompleted(false);
       setSyncProgress('0/0');
       setSyncMessage('Starting sync...');
+      toast.dismiss('sync-start-error');
 
       // Start async sync
       const response = await jobsApi.syncGmail(syncConfig.daysBack, syncConfig.maxResults);
@@ -224,6 +225,7 @@ function App() {
             setSettingsChanged(false);
             setSyncMessage('');
             await fetchJobs();
+            toast.dismiss('sync-start-error');
             toast.success('Sync completed successfully!', {
               id: 'gmail-sync-success',
               duration: Infinity,
