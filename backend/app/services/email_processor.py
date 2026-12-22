@@ -59,14 +59,14 @@ class EmailProcessor:
         print(f"[Processor] Analyzed {len(analyzed_emails)} emails total")
         return analyzed_emails
         
-    async def get_job_applications_only(self, days_back: int = 7, max_results: int = 50, batch_size: int = 5, progress_callback=None) -> tuple[List[Dict], bool]:
+    async def get_job_applications_only(self, days_back: int = 7, max_results: int = 50, batch_size: int = 5, progress_callback=None, processed_message_ids: set = None) -> tuple[List[Dict], bool]:
         """
         Fetch and analyze emails in streaming batches, return only job-related ones
 
         Returns:
             Tuple of (list of job application emails with LLM analysis, quota_hit_flag)
         """
-        analyzed_emails, quota_hit = await self.fetch_and_analyze_emails_streaming(days_back, max_results, batch_size, progress_callback=progress_callback)
+        analyzed_emails, quota_hit = await self.fetch_and_analyze_emails_streaming(days_back, max_results, batch_size, progress_callback=progress_callback, processed_message_ids=processed_message_ids)
 
         # Filter for job-related only
         job_emails = [
@@ -76,7 +76,7 @@ class EmailProcessor:
 
         return job_emails, quota_hit
 
-    async def fetch_and_analyze_emails_streaming(self, days_back: int = 7, max_results: int = 50, groq_batch_size: int = 3, gmail_batch_size: int = 30, progress_callback=None) -> tuple[List[Dict], bool]:
+    async def fetch_and_analyze_emails_streaming(self, days_back: int = 7, max_results: int = 50, groq_batch_size: int = 3, gmail_batch_size: int = 30, progress_callback=None, processed_message_ids: set = None) -> tuple[List[Dict], bool]:
         """
         Fetch and analyze emails in streaming batches to avoid rate limits
         Processes Gmail batches immediately with Groq instead of waiting for all emails
@@ -100,6 +100,17 @@ class EmailProcessor:
         try:
             # Process Gmail batches as they arrive
             for gmail_batch in self.gmail_service.get_recent_emails_streaming(days_back, max_results, gmail_batch_size):
+                # Skip already-processed emails before spending Groq tokens on them
+                if processed_message_ids:
+                    new_emails = [e for e in gmail_batch if e.get('id') not in processed_message_ids]
+                    skipped = len(gmail_batch) - len(new_emails)
+                    if skipped:
+                        print(f"[Processor] Skipping {skipped} already-processed emails before Groq analysis")
+                    gmail_batch = new_emails
+
+                if not gmail_batch:
+                    continue
+
                 print(f"[Processor] Processing Gmail batch of {len(gmail_batch)} emails")
 
                 # Prepare emails for Groq analysis

@@ -73,7 +73,8 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
 
         job_emails, quota_hit = await processor.get_job_applications_only(
             days_back=days_back, max_results=max_results, batch_size=batch_size,
-            progress_callback=_scan_progress
+            progress_callback=_scan_progress,
+            processed_message_ids=processed_message_ids
         )
         print(f"Found {len(job_emails)} job-related emails, quota_hit={quota_hit}")
         

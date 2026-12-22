@@ -48,7 +48,7 @@ def end_user_sync(user_id: int):
         _active_syncs.pop(user_id, None)
 
 
-def _fetch_job_emails_in_thread(user_id: int, days_back: int, max_results: int):
+def _fetch_job_emails_in_thread(user_id: int, days_back: int, max_results: int, processed_message_ids: set = None):
     """Fetch and analyze emails in a worker thread.
 
     The Gmail/Groq calls are synchronous and would block the event loop
@@ -68,7 +68,8 @@ def _fetch_job_emails_in_thread(user_id: int, days_back: int, max_results: int):
         return asyncio.run(
             processor.get_job_applications_only(
                 days_back=days_back, max_results=max_results, batch_size=5,
-                progress_callback=_scan_progress
+                progress_callback=_scan_progress,
+                processed_message_ids=processed_message_ids
             )
         )
     finally:
@@ -127,7 +128,7 @@ async def scheduled_sync():
 
                     # Fetch and analyze emails in a worker thread (blocking Gmail/Groq calls)
                     job_emails, quota_hit = await asyncio.to_thread(
-                        _fetch_job_emails_in_thread, user.id, days_back, max_results
+                        _fetch_job_emails_in_thread, user.id, days_back, max_results, processed_message_ids
                     )
                     logger.info(f"User {user.email}: Found {len(job_emails)} job-related emails (quota_hit={quota_hit})")
                     if quota_hit:
