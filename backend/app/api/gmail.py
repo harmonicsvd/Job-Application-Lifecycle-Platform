@@ -254,9 +254,9 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
                 update_user_sync_status(user_id, "error", f"{len(job_emails)}/{len(job_emails)}", "Groq quota exceeded. No emails were processed. Please wait for quota reset or change API key.", len(saved_applications), "groq_quota_exceeded:tpd")
                 print(f"[Sync] Status updated to 'error' (quota hit, no results)")
             else:
-                # Quota hit but some results processed - show partial success
-                update_user_sync_status(user_id, "completed", f"{len(job_emails)}/{len(job_emails)}", f"Partial sync: Found {len(saved_applications)} job applications before hitting Groq quota. Sync again later to process remaining emails.", len(saved_applications))
-                print(f"[Sync] Status updated to 'completed' (partial)")
+                # Quota hit but some results processed - report as partial/error so UI doesn't claim full success
+                update_user_sync_status(user_id, "error", f"{len(job_emails)}/{len(job_emails)}", f"Partial sync: Found {len(saved_applications)} job applications before hitting Groq quota. Sync again later to process remaining emails.", len(saved_applications), "groq_quota_exceeded")
+                print(f"[Sync] Status updated to 'error' (partial)")
         else:
             # Normal completion
             update_user_sync_status(user_id, "completed", f"{len(job_emails)}/{len(job_emails)}", f"Sync completed! Found {len(saved_applications)} job applications", len(saved_applications))
@@ -282,6 +282,8 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
         else:
             update_user_sync_status(user_id, "error", None, f"Error: {error_str}", None, "unknown")
     finally:
+        from app.scheduler import end_user_sync
+        end_user_sync(user_id)
         db.close()
 
 
@@ -311,8 +313,16 @@ async def sync_gmail_emails(
     # Generate job ID
     job_id = f"sync_{current_user.id}_{datetime.now().timestamp()}"
 
+    # Prevent concurrent syncs for the same user (e.g. manual + scheduled)
+    from app.scheduler import update_user_sync_status, try_start_user_sync
+    if not try_start_user_sync(current_user.id):
+        return {
+            "job_id": job_id,
+            "status": "already_running",
+            "message": "A sync is already in progress for this user"
+        }
+
     # Initialize status
-    from app.scheduler import update_user_sync_status
     update_user_sync_status(current_user.id, "processing", f"0/{max_results}", "Sync started...")
 
     # Run sync in a worker thread so blocking Gmail/Groq calls don't freeze the event loop

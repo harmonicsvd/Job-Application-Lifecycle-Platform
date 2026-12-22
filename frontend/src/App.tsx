@@ -226,7 +226,7 @@ function App() {
             setSyncMessage('');
             await fetchJobs();
             toast.dismiss('sync-start-error');
-            toast.success('Sync completed successfully!', {
+            toast.success(status.message || 'Sync completed successfully!', {
               id: 'gmail-sync-success',
               duration: Infinity,
             });
