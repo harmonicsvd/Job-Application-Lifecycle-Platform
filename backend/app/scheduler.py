@@ -5,6 +5,7 @@ from app.database import SessionLocal
 from app.models import JobApplication
 import os
 import asyncio
+import threading
 from datetime import datetime, timezone
 import logging
 
@@ -26,6 +27,25 @@ sync_history = {
 
 # User-specific sync status for async sync
 user_sync_status = {}  # Key: user_id, Value: status dict
+
+# Per-user sync lock to prevent concurrent syncs (manual + scheduled) for the same user
+_active_syncs = {}
+_syncs_lock = threading.Lock()
+
+
+def try_start_user_sync(user_id: int) -> bool:
+    """Mark a user's sync as in-progress. Returns False if one is already running."""
+    with _syncs_lock:
+        if user_id in _active_syncs:
+            return False
+        _active_syncs[user_id] = True
+        return True
+
+
+def end_user_sync(user_id: int):
+    """Clear a user's in-progress sync marker."""
+    with _syncs_lock:
+        _active_syncs.pop(user_id, None)
 
 
 def _fetch_job_emails_in_thread(user_id: int, days_back: int, max_results: int):
@@ -88,6 +108,9 @@ async def scheduled_sync():
 
             for user in users_with_tokens:
                 logger.info(f"Syncing for user: {user.email}")
+                if not try_start_user_sync(user.id):
+                    logger.info(f"Skipping user {user.email}: sync already in progress")
+                    continue
                 user_saved_count = 0
                 update_user_sync_status(user.id, "processing", f"0/{max_results}", "Starting scheduled sync...")
                 try:
@@ -267,7 +290,7 @@ async def scheduled_sync():
                     total_applications += user_saved_count
                     logger.info(f"User {user.email}: {len(job_emails)} job-related emails, {user_saved_count} applications saved")
                     if quota_hit:
-                        update_user_sync_status(user.id, "completed", f"{len(job_emails)}/{len(job_emails)}", f"Partial sync: {user_saved_count} applications found before hitting Groq quota", user_saved_count)
+                        update_user_sync_status(user.id, "error", f"{len(job_emails)}/{len(job_emails)}", f"Partial sync: {user_saved_count} applications found before hitting Groq quota. Sync again later to process remaining emails.", user_saved_count, "groq_quota_exceeded")
                     else:
                         update_user_sync_status(user.id, "completed", f"{len(job_emails)}/{len(job_emails)}", f"Scheduled sync completed: {user_saved_count} applications", user_saved_count)
                 except Exception as e:
@@ -296,6 +319,8 @@ async def scheduled_sync():
                         db.commit()
                     except:
                         pass
+                finally:
+                    end_user_sync(user.id)
 
             # Update sync history
             sync_history["last_sync"] = datetime.now()
