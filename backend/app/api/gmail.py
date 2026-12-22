@@ -279,6 +279,16 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
         db.close()
 
 
+def _run_sync_in_thread(user_id: int, days_back: int, max_results: int, batch_size: int):
+    """Run the async sync coroutine on a dedicated event loop in a worker thread.
+
+    The Gmail/Groq calls inside are synchronous and would block the main
+    event loop for minutes if run via asyncio.create_task.
+    """
+    import asyncio
+    asyncio.run(run_sync_background(user_id, days_back, max_results, batch_size))
+
+
 @router.post("/sync")
 async def sync_gmail_emails(
     days_back: int = 7,
@@ -291,16 +301,17 @@ async def sync_gmail_emails(
     Start async sync job and return immediately with job ID
     """
     import asyncio
-    
+
     # Generate job ID
     job_id = f"sync_{current_user.id}_{datetime.now().timestamp()}"
-    
+
     # Initialize status
     from app.scheduler import update_user_sync_status
     update_user_sync_status(current_user.id, "processing", "0/0", "Sync started...")
-    
-    # Run sync in background without blocking
-    asyncio.create_task(run_sync_background(current_user.id, days_back, max_results, batch_size))
+
+    # Run sync in a worker thread so blocking Gmail/Groq calls don't freeze the event loop
+    loop = asyncio.get_running_loop()
+    loop.run_in_executor(None, _run_sync_in_thread, current_user.id, days_back, max_results, batch_size)
     
     # Return immediately
     return {
