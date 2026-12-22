@@ -5,7 +5,7 @@ from app.services.email_processor import EmailProcessor
 from app.database import SessionLocal
 from app.models import JobApplication
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 import logging
 
 logger = logging.getLogger(__name__)
@@ -149,6 +149,10 @@ async def scheduled_sync():
                                 app_date = dateutil_parser.parse(email_date_str)
                             except:
                                 app_date = None
+
+                        # Normalize to naive UTC so it can be compared with DB datetimes
+                        if app_date and app_date.tzinfo is not None:
+                            app_date = app_date.astimezone(timezone.utc).replace(tzinfo=None)
 
                         if existing:
                             # Update existing application with new status

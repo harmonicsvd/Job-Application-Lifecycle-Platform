@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 from typing import List
-from datetime import datetime
+from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from app.services.email_processor import EmailProcessor
 from app.database import get_db, SessionLocal
@@ -150,7 +150,11 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
                     app_date = dateutil_parser.parse(email_date_str)
                 except:
                     app_date = None
-            
+
+            # Normalize to naive UTC so it can be compared with DB datetimes
+            if app_date and app_date.tzinfo is not None:
+                app_date = app_date.astimezone(timezone.utc).replace(tzinfo=None)
+
             if existing:
                 # Update existing application with new status
                 print("  -> Updating existing application")
