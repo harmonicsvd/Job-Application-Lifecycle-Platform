@@ -12,6 +12,7 @@ const getAuthHeaders = () => {
 // Create axios instance
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 30000,
 });
 
 // Add response interceptor to normalize errors
