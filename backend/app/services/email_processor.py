@@ -126,7 +126,7 @@ class EmailProcessor:
                     progress_callback=_groq_progress if progress_callback else None
                 )
 
-                # Combine results
+                # Combine results (zip handles partial results when quota ran out)
                 for email, analysis in zip(gmail_batch, analyses):
                     analyzed_emails.append({
                         'email': email,
@@ -140,6 +140,12 @@ class EmailProcessor:
                             seen_companies.add(analysis.company_name)
                     elif "error" in str(analysis.reasoning).lower():
                         print(f"[Processor] ✗ {email['subject'][:40]}... - ERROR: {analysis.reasoning[:50]}")
+
+                # If Groq quota was exhausted mid-batch, keep partial results and stop fetching
+                if getattr(self.ai_service, 'quota_hit', False):
+                    quota_hit = True
+                    print(f"[Processor] Quota exhausted, keeping {len(analyzed_emails)} partial results")
+                    break
 
             print(f"[Processor] Streaming complete: Analyzed {len(analyzed_emails)} emails total")
         except Exception as e:
