@@ -52,7 +52,7 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
         saved_applications = []
         
         # Update status
-        update_user_sync_status(user_id, "processing", "0/0", "Starting sync...")
+        update_user_sync_status(user_id, "processing", f"0/{max_results}", "Starting sync...")
         
         # Initialize processor
         processor = EmailProcessor(user_id=user_id, db=db)
@@ -77,14 +77,14 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
         )
         print(f"Found {len(job_emails)} job-related emails, quota_hit={quota_hit}")
         
-        update_user_sync_status(user_id, None, f"0/{len(job_emails)}", f"Processing {len(job_emails)} emails...")
+        update_user_sync_status(user_id, None, f"0/{len(job_emails)}", "Saving applications...")
         
         for idx, item in enumerate(job_emails):
             email = item['email']
             analysis = item['analysis']
 
             # Update progress
-            update_user_sync_status(user_id, None, f"{idx+1}/{len(job_emails)}", f"Processing email {idx+1}/{len(job_emails)}...")
+            update_user_sync_status(user_id, None, f"{idx+1}/{len(job_emails)}", "Saving applications...")
             print(f"[Sync] Processing email {idx+1}/{len(job_emails)}: {email['subject'][:40]}...")
             
             # Skip if already processed this Gmail message
@@ -313,7 +313,7 @@ async def sync_gmail_emails(
 
     # Initialize status
     from app.scheduler import update_user_sync_status
-    update_user_sync_status(current_user.id, "processing", "0/0", "Sync started...")
+    update_user_sync_status(current_user.id, "processing", f"0/{max_results}", "Sync started...")
 
     # Run sync in a worker thread so blocking Gmail/Groq calls don't freeze the event loop
     loop = asyncio.get_running_loop()

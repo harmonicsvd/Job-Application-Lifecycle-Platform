@@ -189,7 +189,8 @@ IMPORTANT:
         self,
         emails: List[Dict[str, str]],
         batch_size: int = 3,
-        seen_companies: Optional[set] = None
+        seen_companies: Optional[set] = None,
+        progress_callback=None
     ) -> List[EmailAnalysisResult]:
         """
         Analyze multiple emails in batches to reduce API calls
@@ -197,6 +198,7 @@ IMPORTANT:
         Args:
             emails: List of email dicts with 'subject', 'sender', 'body', 'date'
             batch_size: Number of emails to analyze per API call
+            progress_callback: Optional callable(done, total, message) invoked after each sub-batch
 
         Returns:
             List of EmailAnalysisResult
@@ -292,6 +294,9 @@ IMPORTANT:
                                 reasoning=f"Batch analysis error: {str(e)}"
                             ))
                         success = True
+
+            if progress_callback:
+                progress_callback(i + len(batch), len(emails), "Analyzing emails...")
 
         return results
 
