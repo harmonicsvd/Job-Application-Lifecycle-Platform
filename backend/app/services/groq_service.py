@@ -23,6 +23,7 @@ class GroqAIService(AIServiceBase):
         if not self.api_key:
             raise ValueError("No Groq API key configured. Please set up your API key in settings.")
         self.client = Groq(api_key=self.api_key)
+        self.quota_hit = False
     
     def _get_api_key(self) -> str:
         """Get API key from user's encrypted key or fallback to env"""
@@ -204,6 +205,7 @@ IMPORTANT:
             List of EmailAnalysisResult
         """
         results = []
+        self.quota_hit = False
 
         # Process in batches
         for i in range(0, len(emails), batch_size):
@@ -256,8 +258,26 @@ IMPORTANT:
                     print(f"[Groq] Batch analysis error: {e}")
                     error_str = str(e)
 
+                    # Request too large (413) - this batch can never succeed, mark its
+                    # emails as failed and continue with the next sub-batch
+                    if "Request too large" in error_str or "Error code: 413" in error_str:
+                        print(f"[Groq] Request too large, skipping {len(batch)} emails")
+                        for email in batch:
+                            results.append(EmailAnalysisResult(
+                                is_job_related=False,
+                                email_type=None,
+                                company_name=None,
+                                job_title=None,
+                                application_date=None,
+                                interview_date=None,
+                                application_status=None,
+                                requires_review=True,
+                                confidence_score=0.0,
+                                reasoning=f"Request too large for analysis: {str(e)[:100]}"
+                            ))
+                        success = True
                     # Check if it's a TPM error (tokens per minute)
-                    if "tokens per minute" in error_str or "TPM" in error_str:
+                    elif "tokens per minute" in error_str or "TPM" in error_str:
                         if retry_count < max_retries - 1:
                             # Exponential backoff: 1s, 2s, 4s
                             wait_time = 2 ** retry_count
@@ -266,17 +286,15 @@ IMPORTANT:
                             retry_count += 1
                             continue
                         else:
-                            # Max retries reached, raise the error
-                            print(f"[Groq] Max retries reached for TPM error, giving up")
-                            raise e
-                    # Check if it's a TPD error (tokens per day) - don't retry
-                    elif "tokens per day" in error_str or "TPD" in error_str:
-                        print(f"[Groq] TPD quota exceeded, cannot retry")
-                        raise e
-                    # Other quota errors - don't retry
-                    elif "Rate limit reached" in error_str or "429" in error_str:
-                        print(f"[Groq] Other rate limit error, re-raising")
-                        raise e
+                            # Max retries reached - return partial results instead of losing them
+                            print(f"[Groq] Max retries reached for TPM error, returning partial results")
+                            self.quota_hit = True
+                            return results
+                    # TPD or other quota errors - stop and keep partial results
+                    elif "tokens per day" in error_str or "TPD" in error_str or "Rate limit reached" in error_str or "429" in error_str:
+                        print(f"[Groq] Quota exhausted, returning {len(results)} partial results")
+                        self.quota_hit = True
+                        return results
                     # Other errors - return safe defaults
                     else:
                         print(f"[Groq] Non-quota error, returning safe defaults")
