@@ -34,6 +34,7 @@ function App() {
   const { user, loading: authLoading, hasGroqKey, setShowSetupModal } = useAuth();
 
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [jobStats, setJobStats] = useState({ total: 0, Applied: 0, Interviewing: 0, Offer: 0, Rejected: 0, Withdrawn: 0 });
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncCompleted, setSyncCompleted] = useState(false);
@@ -63,6 +64,12 @@ function App() {
       setLoading(true);
       const data = await jobsApi.getAllJobs();
       setJobs(data);
+      try {
+        const stats = await jobsApi.getJobStats();
+        setJobStats(stats);
+      } catch (statsError) {
+        console.error('Error fetching job stats:', statsError);
+      }
     } catch (error) {
       console.error('Error fetching jobs:', error as any);
     } finally {
@@ -390,23 +397,23 @@ function App() {
         {/* Statistics */}
         <div className="mb-6 grid grid-cols-5 gap-6 py-3 border-b border-[#DDE2DA]/50">
           <div>
-            <p className="text-3xl font-extrabold font-display text-[#17231F]">{jobs.length}</p>
+            <p className="text-3xl font-extrabold font-display text-[#17231F]">{jobStats.total}</p>
             <p className="text-xs font-medium text-[#5A6B64] uppercase tracking-wider mt-1">Total</p>
           </div>
           <div>
-            <p className="text-3xl font-extrabold font-display text-[#17231F]">{jobs.filter(j => j.status === 'Applied').length}</p>
+            <p className="text-3xl font-extrabold font-display text-[#17231F]">{jobStats.Applied}</p>
             <p className="text-xs font-medium text-[#5A6B64] uppercase tracking-wider mt-1">Applied</p>
           </div>
           <div>
-            <p className="text-3xl font-extrabold font-display text-[#226B54]">{jobs.filter(j => j.status === 'Interviewing').length}</p>
+            <p className="text-3xl font-extrabold font-display text-[#226B54]">{jobStats.Interviewing}</p>
             <p className="text-xs font-medium text-[#5A6B64] uppercase tracking-wider mt-1">Interviewing</p>
           </div>
           <div>
-            <p className="text-3xl font-extrabold font-display text-[#226B54]">{jobs.filter(j => j.status === 'Offer').length}</p>
+            <p className="text-3xl font-extrabold font-display text-[#226B54]">{jobStats.Offer}</p>
             <p className="text-xs font-medium text-[#5A6B64] uppercase tracking-wider mt-1">Offers</p>
           </div>
           <div>
-            <p className="text-3xl font-extrabold font-display text-[#E57373]">{jobs.filter(j => j.status === 'Rejected').length}</p>
+            <p className="text-3xl font-extrabold font-display text-[#E57373]">{jobStats.Rejected}</p>
             <p className="text-xs font-medium text-[#5A6B64] uppercase tracking-wider mt-1">Rejected</p>
           </div>
         </div>
