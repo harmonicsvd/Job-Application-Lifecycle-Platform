@@ -116,12 +116,17 @@ async def scheduled_sync():
                 update_user_sync_status(user.id, "processing", f"0/{max_results}", "Starting scheduled sync...")
                 try:
                     # Get already processed Gmail message IDs for this user
-                    from app.models import JobApplication
+                    from app.models import JobApplication, ProcessedEmail
                     processed_message_ids = set(
                         row.gmail_message_id for row in
                         db.query(JobApplication.gmail_message_id)
                         .filter(JobApplication.user_id == user.id)
                         .filter(JobApplication.gmail_message_id.isnot(None))
+                        .all()
+                    ) | set(
+                        row.gmail_message_id for row in
+                        db.query(ProcessedEmail.gmail_message_id)
+                        .filter(ProcessedEmail.user_id == user.id)
                         .all()
                     )
                     logger.info(f"User {user.email}: Found {len(processed_message_ids)} already processed message IDs")
