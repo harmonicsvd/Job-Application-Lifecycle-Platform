@@ -59,14 +59,14 @@ class EmailProcessor:
         print(f"[Processor] Analyzed {len(analyzed_emails)} emails total")
         return analyzed_emails
         
-    async def get_job_applications_only(self, days_back: int = 7, max_results: int = 50, batch_size: int = 5, progress_callback=None, processed_message_ids: set = None) -> tuple[List[Dict], bool]:
+    async def get_job_applications_only(self, days_back: int = 7, max_results: int = 50, batch_size: int = 5, progress_callback=None, processed_message_ids: set = None) -> tuple[List[Dict], bool, bool]:
         """
         Fetch and analyze emails in streaming batches, return only job-related ones
 
         Returns:
-            Tuple of (list of job application emails with LLM analysis, quota_hit_flag)
+            Tuple of (list of job application emails with LLM analysis, quota_hit_flag, gmail_fetch_failed)
         """
-        analyzed_emails, quota_hit = await self.fetch_and_analyze_emails_streaming(days_back, max_results, batch_size, progress_callback=progress_callback, processed_message_ids=processed_message_ids)
+        analyzed_emails, quota_hit, fetch_failed = await self.fetch_and_analyze_emails_streaming(days_back, max_results, batch_size, progress_callback=progress_callback, processed_message_ids=processed_message_ids)
 
         # Filter for job-related only
         job_emails = [
@@ -74,7 +74,7 @@ class EmailProcessor:
             if item['analysis'] and item['analysis'].is_job_related
         ]
 
-        return job_emails, quota_hit
+        return job_emails, quota_hit, fetch_failed
 
     async def fetch_and_analyze_emails_streaming(self, days_back: int = 7, max_results: int = 50, groq_batch_size: int = 3, gmail_batch_size: int = 30, progress_callback=None, processed_message_ids: set = None) -> tuple[List[Dict], bool]:
         """
@@ -88,7 +88,7 @@ class EmailProcessor:
             gmail_batch_size: Number of emails per Gmail batch
 
         Returns:
-            Tuple of (list of dictionaries with email data + LLM analysis, quota_hit_flag)
+            Tuple of (list of dictionaries with email data + LLM analysis, quota_hit_flag, gmail_fetch_failed)
         """
         print(f"[Processor] Starting streaming fetch-and-analyze...")
         print(f"[Processor] Gmail batch size: {gmail_batch_size}, Groq batch size: {groq_batch_size}")
@@ -169,4 +169,5 @@ class EmailProcessor:
                 print(f"[Processor] Error during streaming: {e}")
                 raise
 
-        return analyzed_emails, quota_hit
+        fetch_failed = getattr(self.gmail_service, 'stream_failed', False)
+        return analyzed_emails, quota_hit, fetch_failed
