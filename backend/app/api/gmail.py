@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from app.services.email_processor import EmailProcessor
 from app.database import get_db, SessionLocal
-from app.models import JobApplication, JobStatus
+from app.models import JobApplication, JobStatus, ProcessedEmail
 from app.schemas import JobApplicationCreate, JobApplicationResponse
 from app.schemas_ai import EmailType
 from dateutil import parser as dateutil_parser
@@ -58,11 +58,17 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
         processor = EmailProcessor(user_id=user_id, db=db)
         
         # Get already processed Gmail message IDs for this user
+        # (saved applications + every email ever analyzed, job-related or not)
         processed_message_ids = set(
             row.gmail_message_id for row in
             db.query(JobApplication.gmail_message_id)
             .filter(JobApplication.user_id == user_id)
             .filter(JobApplication.gmail_message_id.isnot(None))
+            .all()
+        ) | set(
+            row.gmail_message_id for row in
+            db.query(ProcessedEmail.gmail_message_id)
+            .filter(ProcessedEmail.user_id == user_id)
             .all()
         )
         print(f"Found {len(processed_message_ids)} already processed message IDs")

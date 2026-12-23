@@ -1,6 +1,7 @@
 from app.services.gmail_service import GmailService
 from app.services.groq_service import GroqAIService
 from app.schemas_ai import EmailAnalysisResult
+from app.models import ProcessedEmail
 from typing import List, Dict
 from sqlalchemy.orm import Session
 
@@ -152,6 +153,16 @@ class EmailProcessor:
                     elif "error" in str(analysis.reasoning).lower():
                         print(f"[Processor] ✗ {email['subject'][:40]}... - ERROR: {analysis.reasoning[:50]}")
 
+                # Record every analyzed message ID (job-related or not) so
+                # future syncs skip them before spending Groq tokens.
+                # Done before the quota check so partially-analyzed batches count too.
+                batch_message_ids = [
+                    item['email'].get('id')
+                    for item in analyzed_emails[base_done:]
+                    if item['email'].get('id')
+                ]
+                self._record_processed_emails(batch_message_ids)
+
                 # If Groq quota was exhausted mid-batch, keep partial results and stop fetching
                 if getattr(self.ai_service, 'quota_hit', False):
                     quota_hit = True
@@ -171,3 +182,27 @@ class EmailProcessor:
 
         fetch_failed = getattr(self.gmail_service, 'stream_failed', False)
         return analyzed_emails, quota_hit, fetch_failed
+
+    def _record_processed_emails(self, message_ids: List[str]):
+        """Persist analyzed Gmail message IDs so they are skipped on future syncs."""
+        if not self.db or not self.user_id or not message_ids:
+            return
+        try:
+            existing = {
+                row.gmail_message_id for row in
+                self.db.query(ProcessedEmail.gmail_message_id)
+                .filter(ProcessedEmail.user_id == self.user_id)
+                .filter(ProcessedEmail.gmail_message_id.in_(message_ids))
+                .all()
+            }
+            new_rows = [
+                ProcessedEmail(user_id=self.user_id, gmail_message_id=mid)
+                for mid in message_ids if mid not in existing
+            ]
+            if new_rows:
+                self.db.add_all(new_rows)
+                self.db.commit()
+                print(f"[Processor] Recorded {len(new_rows)} processed email IDs")
+        except Exception as e:
+            self.db.rollback()
+            print(f"[Processor] Failed to record processed emails: {e}")
