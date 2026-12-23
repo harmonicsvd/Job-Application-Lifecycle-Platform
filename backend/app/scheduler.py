@@ -67,7 +67,7 @@ def _fetch_job_emails_in_thread(user_id: int, days_back: int, max_results: int, 
 
         return asyncio.run(
             processor.get_job_applications_only(
-                days_back=days_back, max_results=max_results, batch_size=5,
+                days_back=days_back, max_results=max_results, batch_size=3,
                 progress_callback=_scan_progress,
                 processed_message_ids=processed_message_ids
             )
