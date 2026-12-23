@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from app.services.email_processor import EmailProcessor
 from app.database import get_db, SessionLocal
-from app.models import JobApplication, JobStatus
+from app.models import JobApplication, JobStatus, ProcessedEmail
 from app.schemas import JobApplicationCreate, JobApplicationResponse
 from app.schemas_ai import EmailType
 from dateutil import parser as dateutil_parser
@@ -58,11 +58,17 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
         processor = EmailProcessor(user_id=user_id, db=db)
         
         # Get already processed Gmail message IDs for this user
+        # (saved applications + every email ever analyzed, job-related or not)
         processed_message_ids = set(
             row.gmail_message_id for row in
             db.query(JobApplication.gmail_message_id)
             .filter(JobApplication.user_id == user_id)
             .filter(JobApplication.gmail_message_id.isnot(None))
+            .all()
+        ) | set(
+            row.gmail_message_id for row in
+            db.query(ProcessedEmail.gmail_message_id)
+            .filter(ProcessedEmail.user_id == user_id)
             .all()
         )
         print(f"Found {len(processed_message_ids)} already processed message IDs")
@@ -71,12 +77,12 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
         def _scan_progress(done: int, total: int, message: str):
             update_user_sync_status(user_id, None, f"{done}/{total}", message)
 
-        job_emails, quota_hit = await processor.get_job_applications_only(
+        job_emails, quota_hit, fetch_failed = await processor.get_job_applications_only(
             days_back=days_back, max_results=max_results, batch_size=batch_size,
             progress_callback=_scan_progress,
             processed_message_ids=processed_message_ids
         )
-        print(f"Found {len(job_emails)} job-related emails, quota_hit={quota_hit}")
+        print(f"Found {len(job_emails)} job-related emails, quota_hit={quota_hit}, fetch_failed={fetch_failed}")
         
         update_user_sync_status(user_id, None, f"0/{len(job_emails)}", "Saving applications...")
         
@@ -106,6 +112,8 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
                 print(f"  -> Skipping (missing company or role - requires review)")
                 continue
             
+            existing = None
+
             # Check for exact match first (company + subject + role) - most precise
             if analysis.job_title and analysis.job_title != "Unknown":
                 existing = db.query(JobApplication).filter(
@@ -246,10 +254,18 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
             saved_applications.append(new_application)
             update_user_sync_status(user_id, None, None, None, len(saved_applications))
         
-        # Mark as completed or partial/error based on quota
-        print(f"[Sync] Processing complete. Total job emails: {len(job_emails)}, Saved: {len(saved_applications)}, quota_hit={quota_hit}")
+        # Mark as completed or partial/error based on fetch/quota failures
+        print(f"[Sync] Processing complete. Total job emails: {len(job_emails)}, Saved: {len(saved_applications)}, quota_hit={quota_hit}, fetch_failed={fetch_failed}")
 
-        if quota_hit:
+        if fetch_failed:
+            # Gmail fetch aborted early - do not claim success
+            if len(saved_applications) == 0 and len(job_emails) == 0:
+                update_user_sync_status(user_id, "error", None, "Gmail fetch failed before any emails could be retrieved. Check your connection and try again.", len(saved_applications), "gmail_fetch_failed")
+                print(f"[Sync] Status updated to 'error' (gmail fetch failed, nothing fetched)")
+            else:
+                update_user_sync_status(user_id, "error", f"{len(job_emails)}/{len(job_emails)}", f"Partial sync: Gmail fetch failed partway. Processed {len(saved_applications)} applications before the failure.", len(saved_applications), "gmail_fetch_failed")
+                print(f"[Sync] Status updated to 'error' (partial, gmail fetch failed)")
+        elif quota_hit:
             if len(saved_applications) == 0:
                 # Quota hit but no results processed - show error
                 update_user_sync_status(user_id, "error", f"{len(job_emails)}/{len(job_emails)}", "Groq quota exceeded. No emails were processed. Please wait for quota reset or change API key.", len(saved_applications), "groq_quota_exceeded:tpd")

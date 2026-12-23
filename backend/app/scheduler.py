@@ -106,8 +106,13 @@ async def scheduled_sync():
             total_emails = 0
             total_applications = 0
             any_quota_hit = False
+            env_has_groq_key = bool(os.getenv("GROQ_API_KEY"))
 
             for user in users_with_tokens:
+                # Skip users who can't run analysis: no personal key and no env fallback
+                if not env_has_groq_key and not user.encrypted_groq_key:
+                    logger.info(f"Skipping user {user.email}: no Groq API key configured")
+                    continue
                 logger.info(f"Syncing for user: {user.email}")
                 if not try_start_user_sync(user.id):
                     logger.info(f"Skipping user {user.email}: sync already in progress")
@@ -116,21 +121,26 @@ async def scheduled_sync():
                 update_user_sync_status(user.id, "processing", f"0/{max_results}", "Starting scheduled sync...")
                 try:
                     # Get already processed Gmail message IDs for this user
-                    from app.models import JobApplication
+                    from app.models import JobApplication, ProcessedEmail
                     processed_message_ids = set(
                         row.gmail_message_id for row in
                         db.query(JobApplication.gmail_message_id)
                         .filter(JobApplication.user_id == user.id)
                         .filter(JobApplication.gmail_message_id.isnot(None))
                         .all()
+                    ) | set(
+                        row.gmail_message_id for row in
+                        db.query(ProcessedEmail.gmail_message_id)
+                        .filter(ProcessedEmail.user_id == user.id)
+                        .all()
                     )
                     logger.info(f"User {user.email}: Found {len(processed_message_ids)} already processed message IDs")
 
                     # Fetch and analyze emails in a worker thread (blocking Gmail/Groq calls)
-                    job_emails, quota_hit = await asyncio.to_thread(
+                    job_emails, quota_hit, fetch_failed = await asyncio.to_thread(
                         _fetch_job_emails_in_thread, user.id, days_back, max_results, processed_message_ids
                     )
-                    logger.info(f"User {user.email}: Found {len(job_emails)} job-related emails (quota_hit={quota_hit})")
+                    logger.info(f"User {user.email}: Found {len(job_emails)} job-related emails (quota_hit={quota_hit}, fetch_failed={fetch_failed})")
                     if quota_hit:
                         any_quota_hit = True
 
@@ -151,6 +161,8 @@ async def scheduled_sync():
                         if analysis.email_type in ['other_job_related', 'not_job_related']:
                             logger.info(f"Skipping (job ad): {email['subject'][:50]}...")
                             continue
+
+                        existing = None
 
                         # Check for exact match first (company + subject + role) - most precise
                         if analysis.job_title and analysis.job_title != "Unknown":
@@ -290,7 +302,12 @@ async def scheduled_sync():
                     total_emails += len(job_emails)
                     total_applications += user_saved_count
                     logger.info(f"User {user.email}: {len(job_emails)} job-related emails, {user_saved_count} applications saved")
-                    if quota_hit:
+                    if fetch_failed:
+                        if len(job_emails) == 0:
+                            update_user_sync_status(user.id, "error", None, "Gmail fetch failed before any emails could be retrieved.", user_saved_count, "gmail_fetch_failed")
+                        else:
+                            update_user_sync_status(user.id, "error", f"{len(job_emails)}/{len(job_emails)}", f"Partial sync: Gmail fetch failed partway. Processed {user_saved_count} applications before the failure.", user_saved_count, "gmail_fetch_failed")
+                    elif quota_hit:
                         update_user_sync_status(user.id, "error", f"{len(job_emails)}/{len(job_emails)}", f"Partial sync: {user_saved_count} applications found before hitting Groq quota. Sync again later to process remaining emails.", user_saved_count, "groq_quota_exceeded")
                     else:
                         update_user_sync_status(user.id, "completed", f"{len(job_emails)}/{len(job_emails)}", f"Scheduled sync completed: {user_saved_count} applications", user_saved_count)

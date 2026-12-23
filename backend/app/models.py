@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, Text, Enum as SQLEnum, ForeignKey
+from sqlalchemy import Column, Integer, String, DateTime, Text, Enum as SQLEnum, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
@@ -69,6 +69,24 @@ class GmailToken(Base):
 
     def __repr__(self):
         return f"<GmailToken for user_id={self.user_id}>"
+
+
+class ProcessedEmail(Base):
+    """Tracks every Gmail message ID that has been analyzed by the LLM,
+    regardless of outcome (job-related or not). Prevents re-analyzing
+    the same emails on every sync."""
+    __tablename__ = "processed_emails"
+    __table_args__ = (
+        UniqueConstraint('user_id', 'gmail_message_id', name='uq_processed_email_user_msg'),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    gmail_message_id = Column(String(255), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    def __repr__(self):
+        return f"<ProcessedEmail user_id={self.user_id} msg={self.gmail_message_id}>"
 
 
 class AccessRequest(Base):

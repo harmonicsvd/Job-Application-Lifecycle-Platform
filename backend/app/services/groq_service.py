@@ -24,6 +24,9 @@ class GroqAIService(AIServiceBase):
             raise ValueError("No Groq API key configured. Please set up your API key in settings.")
         self.client = Groq(api_key=self.api_key)
         self.quota_hit = False
+        # Token usage tracking (reset per analyze_emails_batch call)
+        self.total_prompt_tokens = 0
+        self.total_completion_tokens = 0
     
     def _get_api_key(self) -> str:
         """Get API key from user's encrypted key or fallback to env"""
@@ -206,6 +209,8 @@ IMPORTANT:
         """
         results = []
         self.quota_hit = False
+        # NOTE: token counters are cumulative per service instance (one sync),
+        # not reset here since this method is called once per Gmail batch.
 
         # Process in batches
         for i in range(0, len(emails), batch_size):
@@ -238,6 +243,14 @@ IMPORTANT:
                         response_format={"type": "json_object"},
                         temperature=0.1
                     )
+
+                    # Track token usage for cost/quota visibility
+                    if getattr(response, 'usage', None):
+                        pt = getattr(response.usage, 'prompt_tokens', 0) or 0
+                        ct = getattr(response.usage, 'completion_tokens', 0) or 0
+                        self.total_prompt_tokens += pt
+                        self.total_completion_tokens += ct
+                        print(f"[Groq] Batch {i//batch_size + 1}: {pt} prompt + {ct} completion tokens")
 
                     # Parse the response
                     result_text = response.choices[0].message.content
@@ -316,6 +329,7 @@ IMPORTANT:
             if progress_callback:
                 progress_callback(i + len(batch), len(emails), "Analyzing emails...")
 
+        print(f"[Groq] Token usage so far this sync: {self.total_prompt_tokens} prompt + {self.total_completion_tokens} completion = {self.total_prompt_tokens + self.total_completion_tokens} total")
         return results
 
     def _build_batch_prompt(self, emails: List[Dict[str, str]], seen_companies: Optional[set] = None) -> str:

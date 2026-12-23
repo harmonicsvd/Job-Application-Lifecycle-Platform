@@ -130,6 +130,22 @@ function App() {
 
         setSyncStatus(status);
         previousSyncStatusRef.current = status;
+
+        // Reflect this user's sync progress (manual or scheduled) on the button
+        try {
+          const userStatus = await jobsApi.getUserSyncStatus();
+          if (userStatus.status === 'processing') {
+            setSyncing(true);
+            setSyncProgress(userStatus.progress || '0/0');
+            setSyncMessage(userStatus.message || 'Syncing...');
+          } else if (userStatus.status === 'completed' || userStatus.status === 'error') {
+            setSyncing(false);
+            setSyncProgress('0/0');
+            setSyncMessage('');
+          }
+        } catch (userStatusError) {
+          console.error('Error fetching user sync status:', userStatusError);
+        }
       } catch (error) {
         console.error('Error fetching sync status:', error as any);
       }

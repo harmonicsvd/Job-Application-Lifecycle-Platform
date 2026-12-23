@@ -49,7 +49,7 @@ async def test_email_processor():
     print("JOB APPLICATIONS ONLY:")
     print("="*50)
 
-    job_emails, quota_hit = await processor.get_job_applications_only(days_back=7, max_results=5)
+    job_emails, quota_hit, fetch_failed = await processor.get_job_applications_only(days_back=7, max_results=5)
 
     print(f"\nFound {len(job_emails)} job application emails (quota_hit={quota_hit})")
 
