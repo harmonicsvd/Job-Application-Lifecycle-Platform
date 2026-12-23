@@ -49,9 +49,9 @@ async def test_email_processor():
     print("JOB APPLICATIONS ONLY:")
     print("="*50)
 
-    job_emails = await processor.get_job_applications_only(days_back=7, max_results=5)
+    job_emails, quota_hit = await processor.get_job_applications_only(days_back=7, max_results=5)
 
-    print(f"\nFound {len(job_emails)} job application emails")
+    print(f"\nFound {len(job_emails)} job application emails (quota_hit={quota_hit})")
 
     for i, item in enumerate(job_emails, 1):
         email = item['email']

@@ -10,15 +10,35 @@ import StoryScene from './components/StoryScene';
 import toast from 'react-hot-toast';
 import { normalizeError, getToastConfig } from './utils/errorHandler';
 
+interface SyncStatus {
+  last_sync: string | null;
+  last_sync_status: string | null;
+  last_sync_message: string | null;
+  last_sync_error: string | null;
+  last_sync_error_type: string | null;
+  last_sync_error_subtype: string | null;
+  next_sync: string | null;
+  scheduler_running: boolean;
+}
+
+interface Job {
+  id: number;
+  company: string;
+  role: string;
+  status: string;
+  application_date: string;
+  interview_date?: string;
+}
+
 function App() {
   const { user, loading: authLoading, hasGroqKey, setShowSetupModal } = useAuth();
 
-  const [jobs, setJobs] = useState([]);
+  const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncCompleted, setSyncCompleted] = useState(false);
   const [settingsChanged, setSettingsChanged] = useState(false);
-  const [syncStatus, setSyncStatus] = useState(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [filter, setFilter] = useState('All');
   const [syncConfig, setSyncConfig] = useState({
@@ -32,6 +52,10 @@ function App() {
   const [currentPage, setCurrentPage] = useState(1);
   const previousSyncStatusRef = useRef(null);
   const [itemsPerPage] = useState(10);
+  
+  // Async sync state
+  const [syncProgress, setSyncProgress] = useState('0/0');
+  const [syncMessage, setSyncMessage] = useState('');
 
   // Define fetchJobs BEFORE using it
   const fetchJobs = async () => {
@@ -77,7 +101,7 @@ function App() {
           if (previousStatus.last_sync_status !== 'running' && status.last_sync_status === 'running') {
             toast.success('Automatic sync started', {
               id: 'scheduler-started',
-              duration: 5000,
+              duration: Infinity,
             });
           }
           // Scheduler failed
@@ -92,7 +116,7 @@ function App() {
           else if (previousStatus.last_sync_status === 'running' && status.last_sync_status === 'success') {
             toast.success(status.last_sync_message || 'Automatic sync completed', {
               id: 'scheduler-success',
-              duration: 5000,
+              duration: Infinity,
             });
           }
         }
@@ -100,9 +124,7 @@ function App() {
         setSyncStatus(status);
         previousSyncStatusRef.current = status;
       } catch (error) {
-        if (import.meta.env.DEV) {
-          console.error('Error fetching sync status:', error as any);
-        }
+        console.error('Error fetching sync status:', error as any);
       }
     };
     fetchSyncStatus();
@@ -176,55 +198,69 @@ function App() {
 
     try {
       setSyncing(true);
-      const wasSettingsChanged = settingsChanged;
       setSyncCompleted(false);
+      setSyncProgress('0/0');
+      setSyncMessage('Starting sync...');
+      toast.dismiss('sync-start-error');
 
-      await jobsApi.syncGmail(syncConfig.daysBack, syncConfig.maxResults);
-      await fetchJobs();
+      // Start async sync
+      const response = await jobsApi.syncGmail(syncConfig.daysBack, syncConfig.maxResults);
+      console.log('Sync started:', response);
 
-      // Only show "Saved" if settings were changed before this sync AND sync succeeded
-      if (wasSettingsChanged) {
-        setSyncCompleted(true);
-        setSettingsChanged(false); // Reset after showing
-      }
+      // Start polling for status
+      const pollInterval = setInterval(async () => {
+        try {
+          const status = await jobsApi.getUserSyncStatus();
+          console.log('Sync status:', status);
+          console.log('Status.message:', status.message);
+          console.log('Status.error:', status.error);
+          
+          setSyncProgress(status.progress || '0/0');
+          setSyncMessage(status.message || 'Processing...');
 
-      toast.success('Sync completed successfully!', {
-        id: 'gmail-sync-success',
-        duration: 5000,
+          if (status.status === 'completed') {
+            clearInterval(pollInterval);
+            setSyncing(false);
+            setSyncCompleted(settingsChanged);
+            setSettingsChanged(false);
+            setSyncMessage('');
+            await fetchJobs();
+            toast.dismiss('sync-start-error');
+            toast.success(status.message || 'Sync completed successfully!', {
+              id: 'gmail-sync-success',
+              duration: Infinity,
+            });
+          } else if (status.status === 'error') {
+            clearInterval(pollInterval);
+            setSyncing(false);
+            setSyncMessage('');
+            const errorMessage = status.message || status.error || 'Sync failed';
+            console.log('Showing error toast:', errorMessage);
+            toast.error(errorMessage, {
+              id: 'gmail-sync-error',
+              duration: Infinity,
+            });
+          }
+        } catch (error) {
+          console.error('Error polling sync status:', error);
+          clearInterval(pollInterval);
+          setSyncing(false);
+          setSyncMessage('');
+          toast.error('Failed to check sync status', {
+            id: 'poll-error',
+            duration: Infinity,
+          });
+        }
+      }, 2000);
+
+    } catch (error) {
+      console.error('Sync failed:', error);
+      toast.error('Failed to start sync', {
+        id: 'sync-start-error',
+        duration: Infinity,
       });
-
-    }
-    catch (error) {
-      if (import.meta.env.DEV) {
-        console.error('Sync failed:', error);
-      }
-
-      // Normalize the error using our utility
-      const normalizedError = normalizeError(error as any) as any;
-
-      // If we got partial results, update the jobs list
-      if (normalizedError.applications?.length > 0) {
-        await fetchJobs();
-      }
-
-      // Get toast configuration
-      const toastConfig = getToastConfig(normalizedError) as any;
-
-      // Show the toast
-      if (toastConfig.type === 'success') {
-        toast.success(toastConfig.message, {
-          id: toastConfig.id,
-          duration: toastConfig.duration,
-        });
-      } else {
-        toast.error(toastConfig.message, {
-          id: toastConfig.id,
-          duration: toastConfig.duration,
-        });
-      }
-
-    } finally {
       setSyncing(false);
+      setSyncMessage('');
     }
   };
 
@@ -233,11 +269,9 @@ function App() {
       await jobsApi.updateJobStatus(id, newStatus);
       await fetchJobs();
     } catch (error) {
-      if (import.meta.env.DEV) {
-        console.error('Error updating status:', error as any);
-      }
+      console.error('Error updating status:', error as any);
       const normalizedError = normalizeError(error as any) as any;
-      toast.error(normalizedError.message || 'Failed to update status. Please try again.');
+      toast.error(normalizedError.message || 'Failed to update status. Please try again.', { duration: Infinity });
     }
   };
 
@@ -253,13 +287,11 @@ function App() {
     try {
       await jobsApi.deleteJob(id);
       await fetchJobs();
-      toast.success('Application deleted successfully');
+      toast.success('Application deleted successfully', { duration: Infinity });
     } catch (error) {
-      if (import.meta.env.DEV) {
-        console.error('Error deleting job:', error as any);
-      }
+      console.error('Error deleting job:', error as any);
       const normalizedError = normalizeError(error as any) as any;
-      toast.error(normalizedError.message || 'Failed to delete application. Please try again.');
+      toast.error(normalizedError.message || 'Failed to delete application. Please try again.', { duration: Infinity });
     }
   };
 
@@ -267,13 +299,11 @@ function App() {
     try {
       await jobsApi.createJob(jobData);
       await fetchJobs();
-      toast.success('Application added successfully');
+      toast.success('Application added successfully', { duration: Infinity });
     } catch (error) {
-      if (import.meta.env.DEV) {
-        console.error('Error adding application:', error as any);
-      }
+      console.error('Error adding application:', error as any);
       const normalizedError = normalizeError(error as any) as any;
-      toast.error(normalizedError.message || 'Failed to add application. Please try again.');
+      toast.error(normalizedError.message || 'Failed to add application. Please try again.', { duration: Infinity });
     }
   };
 
@@ -334,6 +364,13 @@ function App() {
               {syncing ? 'Syncing...' : syncCompleted ? 'Saved' : 'Sync Gmail'}
             </button>
             
+            {/* Sync Progress */}
+            {syncing && syncMessage && (
+              <div className="text-xs text-text-light">
+                {syncMessage} ({syncProgress})
+              </div>
+            )}
+            
             {/* Scheduler Status - Single Line */}
             <div className="flex items-center justify-end gap-2 text-xs text-text-light">
               <div className={`w-1.5 h-1.5 rounded-full ${syncStatus?.scheduler_running ? 'bg-accent' : 'bg-gray-400'}`} />
@@ -342,7 +379,7 @@ function App() {
                 <>
                   <span className="text-text-light/50">·</span>
                   <span>
-                    Next: {new Date(syncStatus.next_sync).toLocaleDateString()} {new Date(syncStatus.next_sync).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                    Next: {new Date(syncStatus?.next_sync).toLocaleDateString()} {new Date(syncStatus?.next_sync).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
                   </span>
                 </>
               )}

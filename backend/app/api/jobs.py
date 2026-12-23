@@ -28,7 +28,14 @@ def get_jobs(current_user: User = Depends(get_current_user), skip: int = 0, limi
 def get_sync_status(current_user: User = Depends(get_current_user)):
     """Get the current sync status"""
     from app.scheduler import get_sync_status
-    return get_sync_status()
+    from fastapi.responses import JSONResponse
+    return JSONResponse(
+        content=get_sync_status(),
+        headers={
+            "Access-Control-Allow-Origin": "*",
+            "Access-Control-Allow-Credentials": "true"
+        }
+    )
 
 @router.get("/{job_id}", response_model=JobApplicationResponse)
 def get_job(job_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
