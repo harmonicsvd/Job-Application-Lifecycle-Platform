@@ -37,6 +37,26 @@ def get_sync_status(current_user: User = Depends(get_current_user)):
         }
     )
 
+from sqlalchemy import func
+
+
+@router.get("/stats")
+def get_job_stats(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Get total job count and per-status counts (unaffected by list pagination)"""
+    rows = db.query(
+        JobApplication.status,
+        func.count(JobApplication.id)
+    ).filter(
+        JobApplication.user_id == current_user.id
+    ).group_by(JobApplication.status).all()
+
+    stats = {"total": 0, "Applied": 0, "Interviewing": 0, "Offer": 0, "Rejected": 0, "Withdrawn": 0}
+    for status, count in rows:
+        stats["total"] += count
+        stats[status.value if isinstance(status, JobStatus) else status] = count
+    return stats
+
+
 @router.get("/{job_id}", response_model=JobApplicationResponse)
 def get_job(job_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     job = db.query(JobApplication).filter(

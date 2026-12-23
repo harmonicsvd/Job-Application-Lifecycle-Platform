@@ -85,6 +85,14 @@ export const jobsApi = {
     return response.data;
   },
 
+  // Get job stats (total + per-status counts)
+  getJobStats: async () => {
+    const response = await apiClient.get('/api/jobs/stats', {
+      headers: getAuthHeaders()
+    });
+    return response.data;
+  },
+
   // Get current user
   getMe: async () => {
     const response = await apiClient.get('/api/auth/me', {
