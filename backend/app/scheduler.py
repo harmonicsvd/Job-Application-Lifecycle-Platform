@@ -1,11 +1,12 @@
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
-from app.services.email_processor import EmailProcessor
 from app.database import SessionLocal
 from app.models import JobApplication
 import os
-from datetime import datetime
+import asyncio
+import threading
+from datetime import datetime, timezone
 import logging
 
 logger = logging.getLogger(__name__)
@@ -23,6 +24,56 @@ sync_history = {
     "last_sync_error_subtype": None,  # Error subtype (tpm, tpd, etc.)
     "next_sync": None
 }
+
+# User-specific sync status for async sync
+user_sync_status = {}  # Key: user_id, Value: status dict
+
+# Per-user sync lock to prevent concurrent syncs (manual + scheduled) for the same user
+_active_syncs = {}
+_syncs_lock = threading.Lock()
+
+
+def try_start_user_sync(user_id: int) -> bool:
+    """Mark a user's sync as in-progress. Returns False if one is already running."""
+    with _syncs_lock:
+        if user_id in _active_syncs:
+            return False
+        _active_syncs[user_id] = True
+        return True
+
+
+def end_user_sync(user_id: int):
+    """Clear a user's in-progress sync marker."""
+    with _syncs_lock:
+        _active_syncs.pop(user_id, None)
+
+
+def _fetch_job_emails_in_thread(user_id: int, days_back: int, max_results: int, processed_message_ids: set = None):
+    """Fetch and analyze emails in a worker thread.
+
+    The Gmail/Groq calls are synchronous and would block the event loop
+    for minutes if awaited directly. Uses its own DB session since the
+    shared session is not thread-safe.
+    """
+    from app.database import SessionLocal
+    from app.services.email_processor import EmailProcessor
+
+    thread_db = SessionLocal()
+    try:
+        processor = EmailProcessor(user_id=user_id, db=thread_db)
+
+        def _scan_progress(done: int, total: int, message: str):
+            update_user_sync_status(user_id, None, f"{done}/{total}", message)
+
+        return asyncio.run(
+            processor.get_job_applications_only(
+                days_back=days_back, max_results=max_results, batch_size=5,
+                progress_callback=_scan_progress,
+                processed_message_ids=processed_message_ids
+            )
+        )
+    finally:
+        thread_db.close()
 
 
 async def scheduled_sync():
@@ -54,14 +105,16 @@ async def scheduled_sync():
 
             total_emails = 0
             total_applications = 0
+            any_quota_hit = False
 
             for user in users_with_tokens:
                 logger.info(f"Syncing for user: {user.email}")
+                if not try_start_user_sync(user.id):
+                    logger.info(f"Skipping user {user.email}: sync already in progress")
+                    continue
                 user_saved_count = 0
+                update_user_sync_status(user.id, "processing", f"0/{max_results}", "Starting scheduled sync...")
                 try:
-                    # Create email processor with user_id and db session
-                    processor = EmailProcessor(user_id=user.id, db=db)
-
                     # Get already processed Gmail message IDs for this user
                     from app.models import JobApplication
                     processed_message_ids = set(
@@ -73,9 +126,13 @@ async def scheduled_sync():
                     )
                     logger.info(f"User {user.email}: Found {len(processed_message_ids)} already processed message IDs")
 
-                    # Fetch and analyze emails, filter for job applications only
-                    job_emails = await processor.get_job_applications_only(days_back=days_back, max_results=max_results, batch_size=5)
-                    logger.info(f"User {user.email}: Found {len(job_emails)} job-related emails")
+                    # Fetch and analyze emails in a worker thread (blocking Gmail/Groq calls)
+                    job_emails, quota_hit = await asyncio.to_thread(
+                        _fetch_job_emails_in_thread, user.id, days_back, max_results, processed_message_ids
+                    )
+                    logger.info(f"User {user.email}: Found {len(job_emails)} job-related emails (quota_hit={quota_hit})")
+                    if quota_hit:
+                        any_quota_hit = True
 
                     from app.schemas_ai import EmailType
                     from app.models import JobStatus
@@ -95,16 +152,35 @@ async def scheduled_sync():
                             logger.info(f"Skipping (job ad): {email['subject'][:50]}...")
                             continue
 
-                        # Check if this company already has an application for THIS USER
-                        existing = db.query(JobApplication).filter(
-                            JobApplication.company == analysis.company_name,
-                            JobApplication.email_subject == email['subject'],
-                            JobApplication.user_id == user.id
-                        ).first()
+                        # Check for exact match first (company + subject + role) - most precise
+                        if analysis.job_title and analysis.job_title != "Unknown":
+                            existing = db.query(JobApplication).filter(
+                                JobApplication.company == analysis.company_name,
+                                JobApplication.email_subject == email['subject'],
+                                JobApplication.role == analysis.job_title,
+                                JobApplication.user_id == user.id
+                            ).first()
+                            logger.info(f"  -> Checking for existing (company + subject + role): '{analysis.company_name}' + '{analysis.job_title}', found: {existing is not None}")
 
-                        logger.info(f"  -> Checking for existing (company + subject): '{analysis.company_name}', found: {existing is not None}")
+                        # If no exact match, check for company + role exact match (same role, different subject)
+                        if not existing and analysis.job_title and analysis.job_title != "Unknown":
+                            existing = db.query(JobApplication).filter(
+                                JobApplication.company == analysis.company_name,
+                                JobApplication.role == analysis.job_title,
+                                JobApplication.user_id == user.id
+                            ).first()
+                            logger.info(f"  -> Checking for existing (company + role): '{analysis.company_name}' + '{analysis.job_title}', found: {existing is not None}")
 
-                        # If no exact match, check if there's only ONE application for this company
+                        # If still no match and role is unknown, check company + subject (for status updates without role)
+                        if not existing and (not analysis.job_title or analysis.job_title == "Unknown"):
+                            existing = db.query(JobApplication).filter(
+                                JobApplication.company == analysis.company_name,
+                                JobApplication.email_subject == email['subject'],
+                                JobApplication.user_id == user.id
+                            ).first()
+                            logger.info(f"  -> Checking for existing (company + subject) [role unknown]: '{analysis.company_name}', found: {existing is not None}")
+
+                        # If still no match, check if there's only ONE application for this company
                         # and the new email doesn't have a role (likely a status update email)
                         if not existing and (not analysis.job_title or analysis.job_title == "Unknown"):
                             company_apps = db.query(JobApplication).filter(
@@ -124,6 +200,10 @@ async def scheduled_sync():
                                 app_date = dateutil_parser.parse(email_date_str)
                             except:
                                 app_date = None
+
+                        # Normalize to naive UTC so it can be compared with DB datetimes
+                        if app_date and app_date.tzinfo is not None:
+                            app_date = app_date.astimezone(timezone.utc).replace(tzinfo=None)
 
                         if existing:
                             # Update existing application with new status
@@ -210,9 +290,14 @@ async def scheduled_sync():
                     total_emails += len(job_emails)
                     total_applications += user_saved_count
                     logger.info(f"User {user.email}: {len(job_emails)} job-related emails, {user_saved_count} applications saved")
+                    if quota_hit:
+                        update_user_sync_status(user.id, "error", f"{len(job_emails)}/{len(job_emails)}", f"Partial sync: {user_saved_count} applications found before hitting Groq quota. Sync again later to process remaining emails.", user_saved_count, "groq_quota_exceeded")
+                    else:
+                        update_user_sync_status(user.id, "completed", f"{len(job_emails)}/{len(job_emails)}", f"Scheduled sync completed: {user_saved_count} applications", user_saved_count)
                 except Exception as e:
                     error_str = str(e)
                     logger.error(f"Failed to sync for user {user.email}: {e}")
+                    update_user_sync_status(user.id, "error", None, f"Scheduled sync failed: {error_str}", None, "scheduled_sync_error")
 
                     # Detect quota errors (both Gmail and Groq)
                     if "Quota exceeded" in error_str or "rateLimitExceeded" in error_str or "Rate limit reached" in error_str:
@@ -235,14 +320,22 @@ async def scheduled_sync():
                         db.commit()
                     except:
                         pass
+                finally:
+                    end_user_sync(user.id)
 
             # Update sync history
             sync_history["last_sync"] = datetime.now()
             sync_history["last_sync_status"] = "success"
-            sync_history["last_sync_message"] = (
-                f"Synced {total_emails} emails across {len(users_with_tokens)} users, "
-                f"found {total_applications} job applications"
-            )
+            if any_quota_hit:
+                sync_history["last_sync_message"] = (
+                    f"Partial sync: {total_emails} emails across {len(users_with_tokens)} users, "
+                    f"found {total_applications} job applications (hit Groq quota, remaining emails not processed)"
+                )
+            else:
+                sync_history["last_sync_message"] = (
+                    f"Synced {total_emails} emails across {len(users_with_tokens)} users, "
+                    f"found {total_applications} job applications"
+                )
 
             logger.info(f"Scheduled sync completed: {sync_history['last_sync_message']}")
 
@@ -336,3 +429,41 @@ def get_sync_status():
         ),
         "scheduler_running": scheduler.running
     }
+
+
+def get_user_sync_status(user_id: int):
+    """Get user-specific sync status for async sync"""
+    return user_sync_status.get(user_id, {
+        "status": "idle",
+        "progress": "0/0",
+        "message": "No sync in progress",
+        "saved_count": 0,
+        "error": None,
+        "started_at": None
+    })
+
+
+def update_user_sync_status(user_id: int, status: str, progress: str = None, message: str = None, saved_count: int = None, error: str = None):
+    """Update user sync status"""
+    if user_id not in user_sync_status:
+        user_sync_status[user_id] = {
+            "status": "idle",
+            "progress": "0/0",
+            "message": "",
+            "saved_count": 0,
+            "error": None,
+            "started_at": None
+        }
+    
+    if status:
+        user_sync_status[user_id]["status"] = status
+    if progress:
+        user_sync_status[user_id]["progress"] = progress
+    if message:
+        user_sync_status[user_id]["message"] = message
+    if saved_count is not None:
+        user_sync_status[user_id]["saved_count"] = saved_count
+    if error:
+        user_sync_status[user_id]["error"] = error
+    if status == "processing" and user_sync_status[user_id]["started_at"] is None:
+        user_sync_status[user_id]["started_at"] = datetime.now()

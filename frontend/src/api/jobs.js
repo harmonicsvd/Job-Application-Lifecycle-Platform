@@ -12,6 +12,7 @@ const getAuthHeaders = () => {
 // Create axios instance
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 30000,
 });
 
 // Add response interceptor to normalize errors
@@ -46,6 +47,14 @@ export const jobsApi = {
   // Get sync status
   getSyncStatus: async () => {
     const response = await apiClient.get('/api/jobs/sync-status', {
+      headers: getAuthHeaders()
+    });
+    return response.data;
+  },
+
+  // Get user sync status (for async sync polling)
+  getUserSyncStatus: async () => {
+    const response = await apiClient.get('/api/gmail/sync-status', {
       headers: getAuthHeaders()
     });
     return response.data;

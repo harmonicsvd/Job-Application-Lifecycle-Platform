@@ -1,7 +1,7 @@
 import os
 import time
 from groq import Groq
-from typing import Optional, List, Dict
+from typing import Optional, List, Dict, Set
 from app.services.ai_service import AIServiceBase
 from app.schemas_ai import EmailAnalysisResult
 from dotenv import load_dotenv
@@ -23,6 +23,7 @@ class GroqAIService(AIServiceBase):
         if not self.api_key:
             raise ValueError("No Groq API key configured. Please set up your API key in settings.")
         self.client = Groq(api_key=self.api_key)
+        self.quota_hit = False
     
     def _get_api_key(self) -> str:
         """Get API key from user's encrypted key or fallback to env"""
@@ -31,12 +32,18 @@ class GroqAIService(AIServiceBase):
             try:
                 user = db.query(User).filter(User.id == self.user_id).first()
                 if user and user.encrypted_groq_key:
-                    return decrypt_key(user.encrypted_groq_key)
+                    key = decrypt_key(user.encrypted_groq_key)
+                    print(f"[Groq] Using user's encrypted API key for user_id={self.user_id} (starts with: {key[:10]}...)")
+                    return key
+                else:
+                    print(f"[Groq] No user key found for user_id={self.user_id}, using env fallback")
             finally:
                 db.close()
-        
+
         # Fallback to environment key (if any)
-        return os.getenv("GROQ_API_KEY")
+        env_key = os.getenv("GROQ_API_KEY")
+        print(f"[Groq] Using environment GROQ_API_KEY (first 10 chars: {env_key[:10] if env_key else 'None'}...)")
+        return env_key
     
     def analyze_email(
         self,
@@ -119,23 +126,36 @@ Email Details:
 - Subject: {subject}
 - From: {sender}
 - Date: {date or 'Not specified'}
-- Body: {body[:1000]}
+- Body: {body[:3000]}
 
 TASK: Determine if this email is related to a JOB APPLICATION the user has submitted (not job ads or newsletters).
 
 CLASSIFICATION RULES:
 - IS JOB APPLICATION (is_job_related=true): Email is a response TO the user's application or a follow-up about an application they submitted.
-  Keywords: "your application", "we received your application", "thank you for applying", "interview", "rejection", "offer", "your candidacy", "next steps", "screening call"
+  Look for: The company acknowledging receipt, responding to the user's application, inviting to next steps, assessments, or interviews
+  Examples: "Thank you for your interest", "Your application will be considered", "We've received your application", "Assessment link", "Interview invitation"
   
 - IS NOT JOB APPLICATION (is_job_related=false): Job ads, newsletters, invitations to apply, generic job alerts
-  Keywords: "apply now", "we're hiring", "job opening", "position available", "click to apply", "new job opportunities", "job alert"
+  Look for: Invitations to apply (not responses), job postings, hiring announcements, job alerts
+  Examples: "Apply now", "We're hiring", "Job opening", "Click to apply", "New job opportunities"
 
 EMAIL_TYPES (only if is_job_related=true):
-- application_confirmation: "We received your application", "Application submitted successfully"
-- interview_invitation: "Interview scheduled", "Let's schedule", "Screening call", "Technical interview"
-- rejection: "We regret to inform", "not selected", "we have decided to move forward", "unfortunately"
-- offer: "We are pleased to offer", "Congratulations", "Job offer"
-- follow_up: "Checking in", "Update on your application", "Status update"
+- application_confirmation: Company acknowledges receiving the application, confirms submission, or says application is under review
+  Semantic meaning: "We got your application, we're reviewing it"
+  
+- interview_invitation: Company invites user to interview, sends assessment/test, or confirms they're moving to next stage
+  Semantic meaning: "We want to talk to you further, take a test, or move to next step"
+  Includes: Assessment platforms (HackerRank, Codility, CodeSignal), test confirmations, interview scheduling, "recruiter will be in touch"
+  
+- rejection: Company declines the application or says they're moving forward with other candidates
+  Semantic meaning: "We're not moving forward with your application"
+  
+- offer: Company extends a job offer
+  Semantic meaning: "We want to hire you"
+  
+- follow_up: Company provides status update without changing the stage
+  Semantic meaning: "Still reviewing, no decision yet"
+  
 - other_job_related: Job-related but doesn't fit above categories
 
 Extract the following information and return as JSON:
@@ -154,16 +174,24 @@ Extract the following information and return as JSON:
 
 IMPORTANT:
 - is_job_related=true ONLY if email is a response to a submitted application
-- Return null for any missing information
+- Return null for any missing information - do not force extractions
 - Do not guess or hallucinate
 - application_status should match the email_type: application_confirmation→Applied, interview_invitation→Interviewing, rejection→Rejected, offer→Offer
+- For job_title: Extract from subject line first, then body. If not clearly found, return null (do not use "Unknown")
+- For company_name: Extract the actual hiring company, NOT the platform (HackerRank, Codility, etc. are platforms, not companies)
+- Look for phrases like "at [Company]" or from the email signature to find the real company
+- Test/Assessment emails (HackerRank, Codility, CodeSignal) are interview_invitation type
+- "Your application will be taken into consideration" or "Your application is under review" = application_confirmation (NOT interview_invitation)
+- Assessment confirmation emails ("We've sent your submission") = interview_invitation
 """
         return prompt
 
     def analyze_emails_batch(
         self,
         emails: List[Dict[str, str]],
-        batch_size: int = 5
+        batch_size: int = 3,
+        seen_companies: Optional[set] = None,
+        progress_callback=None
     ) -> List[EmailAnalysisResult]:
         """
         Analyze multiple emails in batches to reduce API calls
@@ -171,11 +199,13 @@ IMPORTANT:
         Args:
             emails: List of email dicts with 'subject', 'sender', 'body', 'date'
             batch_size: Number of emails to analyze per API call
+            progress_callback: Optional callable(done, total, message) invoked after each sub-batch
 
         Returns:
             List of EmailAnalysisResult
         """
         results = []
+        self.quota_hit = False
 
         # Process in batches
         for i in range(0, len(emails), batch_size):
@@ -190,7 +220,7 @@ IMPORTANT:
             while retry_count < max_retries and not success:
                 try:
                     # Build batch prompt
-                    batch_prompt = self._build_batch_prompt(batch)
+                    batch_prompt = self._build_batch_prompt(batch, seen_companies)
 
                     # Call Groq API
                     response = self.client.chat.completions.create(
@@ -228,8 +258,26 @@ IMPORTANT:
                     print(f"[Groq] Batch analysis error: {e}")
                     error_str = str(e)
 
+                    # Request too large (413) - this batch can never succeed, mark its
+                    # emails as failed and continue with the next sub-batch
+                    if "Request too large" in error_str or "Error code: 413" in error_str:
+                        print(f"[Groq] Request too large, skipping {len(batch)} emails")
+                        for email in batch:
+                            results.append(EmailAnalysisResult(
+                                is_job_related=False,
+                                email_type=None,
+                                company_name=None,
+                                job_title=None,
+                                application_date=None,
+                                interview_date=None,
+                                application_status=None,
+                                requires_review=True,
+                                confidence_score=0.0,
+                                reasoning=f"Request too large for analysis: {str(e)[:100]}"
+                            ))
+                        success = True
                     # Check if it's a TPM error (tokens per minute)
-                    if "tokens per minute" in error_str or "TPM" in error_str:
+                    elif "tokens per minute" in error_str or "TPM" in error_str:
                         if retry_count < max_retries - 1:
                             # Exponential backoff: 1s, 2s, 4s
                             wait_time = 2 ** retry_count
@@ -238,17 +286,15 @@ IMPORTANT:
                             retry_count += 1
                             continue
                         else:
-                            # Max retries reached, raise the error
-                            print(f"[Groq] Max retries reached for TPM error, giving up")
-                            raise e
-                    # Check if it's a TPD error (tokens per day) - don't retry
-                    elif "tokens per day" in error_str or "TPD" in error_str:
-                        print(f"[Groq] TPD quota exceeded, cannot retry")
-                        raise e
-                    # Other quota errors - don't retry
-                    elif "Rate limit reached" in error_str or "429" in error_str:
-                        print(f"[Groq] Other rate limit error, re-raising")
-                        raise e
+                            # Max retries reached - return partial results instead of losing them
+                            print(f"[Groq] Max retries reached for TPM error, returning partial results")
+                            self.quota_hit = True
+                            return results
+                    # TPD or other quota errors - stop and keep partial results
+                    elif "tokens per day" in error_str or "TPD" in error_str or "Rate limit reached" in error_str or "429" in error_str:
+                        print(f"[Groq] Quota exhausted, returning {len(results)} partial results")
+                        self.quota_hit = True
+                        return results
                     # Other errors - return safe defaults
                     else:
                         print(f"[Groq] Non-quota error, returning safe defaults")
@@ -267,10 +313,19 @@ IMPORTANT:
                             ))
                         success = True
 
+            if progress_callback:
+                progress_callback(i + len(batch), len(emails), "Analyzing emails...")
+
         return results
 
-    def _build_batch_prompt(self, emails: List[Dict[str, str]]) -> str:
+    def _build_batch_prompt(self, emails: List[Dict[str, str]], seen_companies: Optional[set] = None) -> str:
         """Build a prompt for analyzing multiple emails at once"""
+
+        # Format seen companies context
+        companies_context = ""
+        if seen_companies:
+            companies_context = "\n".join([f"- {company}" for company in seen_companies])
+
         emails_text = ""
         for idx, email in enumerate(emails, 1):
             emails_text += f"""
@@ -278,11 +333,14 @@ IMPORTANT:
     - Subject: {email['subject']}
     - From: {email['sender']}
     - Date: {email.get('date', 'Not specified')}
-    - Body: {email['body'][:1000]}
+    - Body: {email['body'][:3000]}
 
     """
-        
+
         prompt = f"""You are analyzing emails from the Primary Gmail inbox to identify job application lifecycle events.
+
+Companies already seen in this sync session:
+{companies_context if companies_context else "None yet"}
 
     {emails_text}
 
@@ -290,17 +348,30 @@ IMPORTANT:
 
     CLASSIFICATION RULES:
     - IS JOB APPLICATION (is_job_related=true): Email is a response TO the user's application or a follow-up about an application they submitted.
-    Keywords: "your application", "we received your application", "thank you for applying", "interview", "rejection", "offer", "your candidacy", "next steps", "screening call"
-    
+      Look for: The company acknowledging receipt, responding to the user's application, inviting to next steps, assessments, or interviews
+      Examples: "Thank you for your interest", "Your application will be considered", "We've received your application", "Assessment link", "Interview invitation"
+      
     - IS NOT JOB APPLICATION (is_job_related=false): Job ads, newsletters, invitations to apply, generic job alerts
-    Keywords: "apply now", "we're hiring", "job opening", "position available", "click to apply", "new job opportunities", "job alert"
+      Look for: Invitations to apply (not responses), job postings, hiring announcements, job alerts
+      Examples: "Apply now", "We're hiring", "Job opening", "Click to apply", "New job opportunities"
 
     EMAIL_TYPES (only if is_job_related=true):
-    - application_confirmation: "We received your application", "Application submitted successfully"
-    - interview_invitation: "Interview scheduled", "Let's schedule", "Screening call", "Technical interview"
-    - rejection: "We regret to inform", "not selected", "we have decided to move forward", "unfortunately"
-    - offer: "We are pleased to offer", "Congratulations", "Job offer"
-    - follow_up: "Checking in", "Update on your application", "Status update"
+    - application_confirmation: Company acknowledges receiving the application, confirms submission, or says application is under review
+      Semantic meaning: "We got your application, we're reviewing it"
+      
+    - interview_invitation: Company invites user to interview, sends assessment/test, or confirms they're moving to next stage
+      Semantic meaning: "We want to talk to you further, take a test, or move to next step"
+      Includes: Assessment platforms (HackerRank, Codility, CodeSignal), test confirmations, interview scheduling, "recruiter will be in touch"
+      
+    - rejection: Company declines the application or says they're moving forward with other candidates
+      Semantic meaning: "We're not moving forward with your application"
+      
+    - offer: Company extends a job offer
+      Semantic meaning: "We want to hire you"
+      
+    - follow_up: Company provides status update without changing the stage
+      Semantic meaning: "Still reviewing, no decision yet"
+      
     - other_job_related: Job-related but doesn't fit above categories
 
     Return a JSON object with a "results" array containing analysis for each email:
@@ -325,8 +396,16 @@ IMPORTANT:
     IMPORTANT:
     - Return exactly {len(emails)} results in the array
     - is_job_related=true ONLY if email is a response to a submitted application
-    - Return null for any missing information
+    - Return null for any missing information - do not force extractions
     - Do not guess or hallucinate
     - application_status should match the email_type: application_confirmation→Applied, interview_invitation→Interviewing, rejection→Rejected, offer→Offer
+    - For job_title: Extract from subject line first, then body. If not clearly found, return null (do not use "Unknown")
+    - For company_name: Extract the actual hiring company, NOT the platform (HackerRank, Codility, etc. are platforms, not companies)
+    - Look for phrases like "at [Company]" or from the email signature to find the real company
+    - Test/Assessment emails (HackerRank, Codility, CodeSignal) are interview_invitation type
+    - "Your application will be taken into consideration" or "Your application is under review" = application_confirmation (NOT interview_invitation)
+    - Assessment confirmation emails ("We've sent your submission") = interview_invitation
+    - When extracting company_name, check if it matches any company already seen in this sync session
+    - If you see a company that matches a previously seen company, use the same company name to maintain consistency
     """
         return prompt
