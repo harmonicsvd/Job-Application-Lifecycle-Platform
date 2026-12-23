@@ -1,6 +1,7 @@
 from app.services.gmail_service import GmailService
 from app.services.groq_service import GroqAIService
 from app.schemas_ai import EmailAnalysisResult
+from app.models import ProcessedEmail
 from typing import List, Dict
 from sqlalchemy.orm import Session
 
@@ -59,14 +60,14 @@ class EmailProcessor:
         print(f"[Processor] Analyzed {len(analyzed_emails)} emails total")
         return analyzed_emails
         
-    async def get_job_applications_only(self, days_back: int = 7, max_results: int = 50, batch_size: int = 5, progress_callback=None, processed_message_ids: set = None) -> tuple[List[Dict], bool]:
+    async def get_job_applications_only(self, days_back: int = 7, max_results: int = 50, batch_size: int = 5, progress_callback=None, processed_message_ids: set = None) -> tuple[List[Dict], bool, bool]:
         """
         Fetch and analyze emails in streaming batches, return only job-related ones
 
         Returns:
-            Tuple of (list of job application emails with LLM analysis, quota_hit_flag)
+            Tuple of (list of job application emails with LLM analysis, quota_hit_flag, gmail_fetch_failed)
         """
-        analyzed_emails, quota_hit = await self.fetch_and_analyze_emails_streaming(days_back, max_results, batch_size, progress_callback=progress_callback, processed_message_ids=processed_message_ids)
+        analyzed_emails, quota_hit, fetch_failed = await self.fetch_and_analyze_emails_streaming(days_back, max_results, batch_size, progress_callback=progress_callback, processed_message_ids=processed_message_ids)
 
         # Filter for job-related only
         job_emails = [
@@ -74,7 +75,7 @@ class EmailProcessor:
             if item['analysis'] and item['analysis'].is_job_related
         ]
 
-        return job_emails, quota_hit
+        return job_emails, quota_hit, fetch_failed
 
     async def fetch_and_analyze_emails_streaming(self, days_back: int = 7, max_results: int = 50, groq_batch_size: int = 3, gmail_batch_size: int = 30, progress_callback=None, processed_message_ids: set = None) -> tuple[List[Dict], bool]:
         """
@@ -88,7 +89,7 @@ class EmailProcessor:
             gmail_batch_size: Number of emails per Gmail batch
 
         Returns:
-            Tuple of (list of dictionaries with email data + LLM analysis, quota_hit_flag)
+            Tuple of (list of dictionaries with email data + LLM analysis, quota_hit_flag, gmail_fetch_failed)
         """
         print(f"[Processor] Starting streaming fetch-and-analyze...")
         print(f"[Processor] Gmail batch size: {gmail_batch_size}, Groq batch size: {groq_batch_size}")
@@ -152,6 +153,16 @@ class EmailProcessor:
                     elif "error" in str(analysis.reasoning).lower():
                         print(f"[Processor] ✗ {email['subject'][:40]}... - ERROR: {analysis.reasoning[:50]}")
 
+                # Record every analyzed message ID (job-related or not) so
+                # future syncs skip them before spending Groq tokens.
+                # Done before the quota check so partially-analyzed batches count too.
+                batch_message_ids = [
+                    item['email'].get('id')
+                    for item in analyzed_emails[base_done:]
+                    if item['email'].get('id')
+                ]
+                self._record_processed_emails(batch_message_ids)
+
                 # If Groq quota was exhausted mid-batch, keep partial results and stop fetching
                 if getattr(self.ai_service, 'quota_hit', False):
                     quota_hit = True
@@ -169,4 +180,29 @@ class EmailProcessor:
                 print(f"[Processor] Error during streaming: {e}")
                 raise
 
-        return analyzed_emails, quota_hit
+        fetch_failed = getattr(self.gmail_service, 'stream_failed', False)
+        return analyzed_emails, quota_hit, fetch_failed
+
+    def _record_processed_emails(self, message_ids: List[str]):
+        """Persist analyzed Gmail message IDs so they are skipped on future syncs."""
+        if not self.db or not self.user_id or not message_ids:
+            return
+        try:
+            existing = {
+                row.gmail_message_id for row in
+                self.db.query(ProcessedEmail.gmail_message_id)
+                .filter(ProcessedEmail.user_id == self.user_id)
+                .filter(ProcessedEmail.gmail_message_id.in_(message_ids))
+                .all()
+            }
+            new_rows = [
+                ProcessedEmail(user_id=self.user_id, gmail_message_id=mid)
+                for mid in message_ids if mid not in existing
+            ]
+            if new_rows:
+                self.db.add_all(new_rows)
+                self.db.commit()
+                print(f"[Processor] Recorded {len(new_rows)} processed email IDs")
+        except Exception as e:
+            self.db.rollback()
+            print(f"[Processor] Failed to record processed emails: {e}")

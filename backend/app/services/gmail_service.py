@@ -1,7 +1,9 @@
 import os
 import base64
+import httplib2
 from email.mime.text import MIMEText
 from googleapiclient.discovery import build
+from google_auth_httplib2 import AuthorizedHttp
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from dotenv import load_dotenv
@@ -25,8 +27,17 @@ class GmailService:
         self.user_id = user_id
         self.db = db
         self.creds = self._get_credentials()
+        self.stream_failed = False  # Set True when streaming aborts early due to fetch errors
         if self.creds:
-            self.service = build('gmail', 'v1', credentials=self.creds)
+            self.service = self._build_service()
+
+    def _build_service(self):
+        """Build Gmail service with an explicit HTTP timeout so requests
+        fail fast instead of hanging on stale connections."""
+        # build() rejects credentials+http together, so wrap creds in
+        # AuthorizedHttp ourselves with an explicit timeout
+        http = AuthorizedHttp(self.creds, http=httplib2.Http(timeout=30))
+        return build('gmail', 'v1', http=http)
     
     def _get_credentials(self):
         """Get valid credentials from database for the user"""
@@ -227,6 +238,7 @@ class GmailService:
         batch_number = 0
         
         retries = 0
+        self.stream_failed = False
         try:
             while total_fetched < max_results:
                 batch_number += 1
@@ -268,9 +280,10 @@ class GmailService:
                     print(f"[Gmail] Batch {batch_number} fetch failed: {e} (retry {retries}/2)")
                     if retries >= 2:
                         print("[Gmail] Too many failures, stopping stream early")
+                        self.stream_failed = True
                         break
                     try:
-                        self.service = build('gmail', 'v1', credentials=self.creds)
+                        self.service = self._build_service()
                     except Exception:
                         pass
                     time.sleep(2)
@@ -298,3 +311,4 @@ class GmailService:
 
         except Exception as e:
             print(f"Error in streaming fetch: {e}")
+            self.stream_failed = True
