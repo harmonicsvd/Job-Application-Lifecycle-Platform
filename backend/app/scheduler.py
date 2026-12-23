@@ -106,8 +106,13 @@ async def scheduled_sync():
             total_emails = 0
             total_applications = 0
             any_quota_hit = False
+            env_has_groq_key = bool(os.getenv("GROQ_API_KEY"))
 
             for user in users_with_tokens:
+                # Skip users who can't run analysis: no personal key and no env fallback
+                if not env_has_groq_key and not user.encrypted_groq_key:
+                    logger.info(f"Skipping user {user.email}: no Groq API key configured")
+                    continue
                 logger.info(f"Syncing for user: {user.email}")
                 if not try_start_user_sync(user.id):
                     logger.info(f"Skipping user {user.email}: sync already in progress")
@@ -156,6 +161,8 @@ async def scheduled_sync():
                         if analysis.email_type in ['other_job_related', 'not_job_related']:
                             logger.info(f"Skipping (job ad): {email['subject'][:50]}...")
                             continue
+
+                        existing = None
 
                         # Check for exact match first (company + subject + role) - most precise
                         if analysis.job_title and analysis.job_title != "Unknown":
