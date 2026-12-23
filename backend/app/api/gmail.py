@@ -112,6 +112,8 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
                 print(f"  -> Skipping (missing company or role - requires review)")
                 continue
             
+            existing = None
+
             # Check for exact match first (company + subject + role) - most precise
             if analysis.job_title and analysis.job_title != "Unknown":
                 existing = db.query(JobApplication).filter(
