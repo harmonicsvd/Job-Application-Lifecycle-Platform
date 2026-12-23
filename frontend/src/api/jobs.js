@@ -26,10 +26,11 @@ apiClient.interceptors.response.use(
 );
 
 export const jobsApi = {
-  // Get all job applications
+  // Get all job applications (limit=0 means no limit)
   getAllJobs: async () => {
     const response = await apiClient.get('/api/jobs', {
-      headers: getAuthHeaders()
+      headers: getAuthHeaders(),
+      params: { limit: 0 }
     });
     return response.data;
   },
@@ -80,6 +81,14 @@ export const jobsApi = {
   // Create new job application
   createJob: async (jobData) => {
     const response = await apiClient.post('/api/jobs/', jobData, {
+      headers: getAuthHeaders()
+    });
+    return response.data;
+  },
+
+  // Get job stats (total + per-status counts)
+  getJobStats: async () => {
+    const response = await apiClient.get('/api/jobs/stats', {
       headers: getAuthHeaders()
     });
     return response.data;
