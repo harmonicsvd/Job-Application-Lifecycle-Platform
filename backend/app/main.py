@@ -12,6 +12,18 @@ from app.api.access import router as access_router
 from fastapi.middleware.cors import CORSMiddleware
 from app.scheduler import start_scheduler
 import os
+import socket
+
+
+# Local dev workaround: some networks have broken IPv6 routing, which makes
+# googleapiclient hang on connect. FORCE_IPV4=1 drops IPv6 addresses.
+if os.getenv("FORCE_IPV4"):
+    _orig_getaddrinfo = socket.getaddrinfo
+
+    def _ipv4_only_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
+        return _orig_getaddrinfo(host, port, socket.AF_INET, type, proto, flags)
+
+    socket.getaddrinfo = _ipv4_only_getaddrinfo
 
 
 # Create database tables
