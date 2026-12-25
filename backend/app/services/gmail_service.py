@@ -195,6 +195,59 @@ class GmailService:
             print(f"Error getting email details: {e}")
             return None
     
+    def find_messages_by_subject(self, days_back: int, subject_contains: str) -> List[Dict]:
+        """Find Gmail messages whose subject contains a substring.
+
+        Uses metadata-only fetches (no body download) so it's cheap.
+        Returns list of {'id', 'subject', 'sender'} dicts.
+        """
+        date_filter = (datetime.now() - timedelta(days=days_back)).strftime('%Y/%m/%d')
+        query = f'after:{date_filter} category:primary'
+        needle = subject_contains.lower()
+        matches = []
+        page_token = None
+
+        while True:
+            results = self.service.users().messages().list(
+                userId='me',
+                q=query,
+                maxResults=500,
+                pageToken=page_token
+            ).execute()
+
+            for msg in results.get('messages', []):
+                meta = self._get_email_metadata(msg['id'])
+                if meta and needle in meta['subject'].lower():
+                    matches.append({'id': msg['id'], **meta})
+                time.sleep(0.05)
+
+            page_token = results.get('nextPageToken')
+            if not page_token:
+                break
+
+        return matches
+
+    def _get_email_metadata(self, message_id: str) -> Optional[Dict]:
+        """Fetch only subject/sender headers - much cheaper than format='full'."""
+        try:
+            message = self.service.users().messages().get(
+                userId='me',
+                id=message_id,
+                format='metadata',
+                metadataHeaders=['Subject', 'From']
+            ).execute()
+            headers = {
+                h['name'].lower(): h['value']
+                for h in message['payload'].get('headers', [])
+            }
+            return {
+                'subject': headers.get('subject', ''),
+                'sender': headers.get('from', '')
+            }
+        except Exception as e:
+            print(f"Error getting email metadata: {e}")
+            return None
+
     def _extract_body(self, payload: Dict) -> str:
         """Extract email body from payload"""
         body = ""
