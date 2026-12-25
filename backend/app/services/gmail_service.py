@@ -195,7 +195,7 @@ class GmailService:
             print(f"Error getting email details: {e}")
             return None
     
-    def find_messages_by_subject(self, days_back: int, subject_contains: str) -> List[Dict]:
+    def find_messages_by_subject(self, days_back: int, subject_contains: str, sender_contains: str = "") -> List[Dict]:
         """Find Gmail messages whose subject contains a substring.
 
         Uses metadata-only fetches (no body download) so it's cheap.
@@ -204,6 +204,7 @@ class GmailService:
         date_filter = (datetime.now() - timedelta(days=days_back)).strftime('%Y/%m/%d')
         query = f'after:{date_filter} category:primary'
         needle = subject_contains.lower()
+        sender_needle = sender_contains.lower()
         matches = []
         page_token = None
 
@@ -217,7 +218,11 @@ class GmailService:
 
             for msg in results.get('messages', []):
                 meta = self._get_email_metadata(msg['id'])
-                if meta and needle in meta['subject'].lower():
+                if not meta:
+                    continue
+                if needle in meta['subject'].lower() and (
+                    not sender_needle or sender_needle in meta['sender'].lower()
+                ):
                     matches.append({'id': msg['id'], **meta})
                 time.sleep(0.05)
 
