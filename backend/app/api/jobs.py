@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
 from app.database import get_db
-from app.models import JobApplication, JobStatus
+from app.models import JobApplication, JobStatus, ProcessedEmail
 from app.schemas import JobApplicationCreate, JobApplicationUpdate, JobApplicationResponse
 from app.auth import get_current_user
 from app.models import User
@@ -95,6 +95,13 @@ def delete_job(job_id: int, current_user: User = Depends(get_current_user), db: 
     ).first()
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
+    # Clear the processed_emails marker too, so the next sync re-analyzes
+    # this email instead of skipping it as "already processed" forever.
+    if job.gmail_message_id:
+        db.query(ProcessedEmail).filter(
+            ProcessedEmail.user_id == current_user.id,
+            ProcessedEmail.gmail_message_id == job.gmail_message_id
+        ).delete(synchronize_session=False)
     db.delete(job)
     db.commit()
     return {"message": "Job deleted successfully"}
