@@ -164,36 +164,46 @@ class GmailService:
             return emails  # Return whatever we've fetched so far
     
     def _get_email_details(self, message_id: str) -> Optional[Dict]:
-        """Get full email details including body"""
-        try:
-            message = self.service.users().messages().get(
-                userId='me',
-                id=message_id,
-                format='full'
-            ).execute()
-            
-            # Extract headers
-            headers = {}
-            for header in message['payload']['headers']:
-                headers[header['name'].lower()] = header['value']
-            
-            # Extract body and strip HTML markup so downstream consumers
-            # (Groq prompt) get real text within their char budget instead of
-            # <style>/table junk.
-            body = html_to_text(self._extract_body(message['payload']))
-            
-            return {
-                'id': message_id,
-                'subject': headers.get('subject', ''),
-                'sender': headers.get('from', ''),
-                'date': headers.get('date', ''),
-                'body': body,
-                'snippet': message.get('snippet', '')
-            }
-            
-        except Exception as e:
-            print(f"Error getting email details: {e}")
-            return None
+        """Get full email details including body.
+
+        Retries with a 60s wait on Gmail quota (403 rateLimitExceeded) errors
+        since the per-user-per-minute quota resets each minute.
+        """
+        for attempt in range(3):
+            try:
+                message = self.service.users().messages().get(
+                    userId='me',
+                    id=message_id,
+                    format='full'
+                ).execute()
+                break
+            except Exception as e:
+                is_quota = 'Quota exceeded' in str(e) or 'rateLimitExceeded' in str(e)
+                if is_quota and attempt < 2:
+                    print(f"[Gmail] Quota hit fetching {message_id}, waiting 60s (attempt {attempt + 1}/3)")
+                    time.sleep(60)
+                    continue
+                print(f"Error getting email details: {e}")
+                return None
+
+        # Extract headers
+        headers = {}
+        for header in message['payload']['headers']:
+            headers[header['name'].lower()] = header['value']
+
+        # Extract body and strip HTML markup so downstream consumers
+        # (Groq prompt) get real text within their char budget instead of
+        # <style>/table junk.
+        body = html_to_text(self._extract_body(message['payload']))
+
+        return {
+            'id': message_id,
+            'subject': headers.get('subject', ''),
+            'sender': headers.get('from', ''),
+            'date': headers.get('date', ''),
+            'body': body,
+            'snippet': message.get('snippet', '')
+        }
     
     def find_messages_by_subject(self, days_back: int, subject_contains: str, sender_contains: str = "") -> List[Dict]:
         """Find Gmail messages whose subject contains a substring.
@@ -270,44 +280,47 @@ class GmailService:
         return body
     
 
-    def get_recent_emails_streaming(self, days_back: int = 7, max_results: int = 50, batch_size: int = 30) -> List[Dict]:
+    def get_recent_emails_streaming(self, days_back: int = 7, max_results: int = 50, batch_size: int = 30, skip_ids: set = None) -> List[Dict]:
         """
         Fetch emails in streaming batches - yields batches as they arrive
         This allows immediate Groq analysis to avoid rate limits
-        
+
         Args:
             days_back: How many days back to fetch emails
-            max_results: Maximum number of emails to fetch
+            max_results: Maximum number of message IDs to scan
             batch_size: Number of emails per Gmail batch
-        
+            skip_ids: Message IDs to skip BEFORE fetching full bodies
+                      (e.g. already-processed emails) - avoids burning
+                      Gmail quota on emails we won't analyze anyway
+
         Yields:
             List of email dictionaries for each batch
         """
+        skip_ids = skip_ids or set()
         # Calculate date filter
         date_filter = (datetime.now() - timedelta(days=days_back)).strftime('%Y/%m/%d')
-        
+
         # Search query
         query = f'after:{date_filter} category:primary'
 
         print(f"[Gmail] Streaming fetch with query: {query}, max_results: {max_results}, batch_size: {batch_size}")
-        
-        # Cooldown between batches (in seconds)
-        cooldown_seconds = 0
-        
+
         page_token = None
+        ids_examined = 0
         total_fetched = 0
         batch_number = 0
-        
+        skipped_count = 0
+
         retries = 0
         self.stream_failed = False
         try:
-            while total_fetched < max_results:
+            while ids_examined < max_results:
                 batch_number += 1
-                # Calculate how many to fetch in this batch
-                remaining = max_results - total_fetched
+                # Calculate how many IDs to scan in this batch
+                remaining = max_results - ids_examined
                 current_batch_size = min(batch_size, remaining)
 
-                print(f"[Gmail] Streaming Batch {batch_number}: Fetching {current_batch_size} emails (total: {total_fetched}/{max_results})")
+                print(f"[Gmail] Streaming Batch {batch_number}: Fetching {current_batch_size} emails (total: {ids_examined}/{max_results})")
 
                 try:
                     # Fetch message IDs for this batch
@@ -324,21 +337,29 @@ class GmailService:
                         break
 
                     print(f"[Gmail] Streaming Batch {batch_number}: Found {len(messages)} message IDs")
+                    ids_examined += len(messages)
 
-                    # Fetch email details for this batch
+                    # Fetch email details only for IDs we haven't seen before
                     batch_emails = []
                     for msg in messages:
+                        if msg['id'] in skip_ids:
+                            skipped_count += 1
+                            continue
                         email_data = self._get_email_details(msg['id'])
                         if email_data:
                             batch_emails.append(email_data)
+                            total_fetched += 1
                         # Small delay between individual email fetches
                         time.sleep(0.1)
-                    total_fetched += len(batch_emails)
+                    if skipped_count:
+                        print(f"[Gmail] Skipped {skipped_count} already-processed IDs without fetching bodies")
                 except Exception as e:
                     # Transient failures (e.g. broken pipe on a stale keep-alive
                     # connection during long Groq waits) - retry the batch
                     retries += 1
-                    print(f"[Gmail] Batch {batch_number} fetch failed: {e} (retry {retries}/2)")
+                    is_quota = 'Quota exceeded' in str(e) or 'rateLimitExceeded' in str(e)
+                    wait = 60 if is_quota else 2
+                    print(f"[Gmail] Batch {batch_number} fetch failed: {e} (retry {retries}/2, waiting {wait}s{' - quota' if is_quota else ''})")
                     if retries >= 2:
                         print("[Gmail] Too many failures, stopping stream early")
                         self.stream_failed = True
@@ -347,15 +368,14 @@ class GmailService:
                         self.service = self._build_service()
                     except Exception:
                         pass
-                    time.sleep(2)
+                    time.sleep(wait)
                     continue
                 retries = 0
 
                 print(f"[Gmail] Streaming Batch {batch_number}: Yielding {len(batch_emails)} emails")
                 yield batch_emails
 
-                # Check if we need to fetch more
-                if total_fetched >= max_results:
+                if ids_examined >= max_results:
                     break
 
                 # Get next page token for pagination
@@ -364,11 +384,7 @@ class GmailService:
                     print(f"[Gmail] No more pages available")
                     break
 
-                # Cooldown before next batch to respect Gmail quota
-                print(f"[Gmail] Waiting {cooldown_seconds} seconds for Gmail quota cooldown...")
-                time.sleep(cooldown_seconds)
-
-            print(f"[Gmail] Streaming complete: Fetched {total_fetched} emails total")
+            print(f"[Gmail] Streaming complete: Scanned {ids_examined} IDs, fetched {total_fetched} new emails ({skipped_count} already-processed skipped)")
 
         except Exception as e:
             print(f"Error in streaming fetch: {e}")
