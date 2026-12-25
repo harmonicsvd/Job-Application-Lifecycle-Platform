@@ -365,6 +365,7 @@ def get_user_sync_status(current_user: User = Depends(get_current_user)):
 def reprocess_emails(
     days_back: int = 1,
     subject_contains: str = "",
+    sender_contains: str = "",
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
@@ -376,7 +377,7 @@ def reprocess_emails(
 
     from app.services.gmail_service import GmailService
     gmail_service = GmailService(user_id=current_user.id, db=db)
-    matches = gmail_service.find_messages_by_subject(days_back, subject_contains)
+    matches = gmail_service.find_messages_by_subject(days_back, subject_contains, sender_contains)
 
     if not matches:
         return {"matched": 0, "cleared": 0, "existing_applications": 0, "emails": []}
