@@ -361,6 +361,49 @@ def get_user_sync_status(current_user: User = Depends(get_current_user)):
     return get_user_sync_status(current_user.id)
 
 
+@router.post("/reprocess")
+def reprocess_emails(
+    days_back: int = 1,
+    subject_contains: str = "",
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Clear processed_emails markers for emails matching a subject substring,
+    so the next sync re-analyzes them. Use after deleting a wrongly-created
+    application whose email is now blocked by the dedup ledger."""
+    if not subject_contains.strip():
+        raise HTTPException(status_code=400, detail="subject_contains is required")
+
+    from app.services.gmail_service import GmailService
+    gmail_service = GmailService(user_id=current_user.id, db=db)
+    matches = gmail_service.find_messages_by_subject(days_back, subject_contains)
+
+    if not matches:
+        return {"matched": 0, "cleared": 0, "existing_applications": 0, "emails": []}
+
+    message_ids = [m['id'] for m in matches]
+
+    # Warn about JobApplication rows still holding these message IDs -
+    # they also feed the dedup set, so the email would still be skipped.
+    existing_apps = db.query(JobApplication).filter(
+        JobApplication.user_id == current_user.id,
+        JobApplication.gmail_message_id.in_(message_ids)
+    ).all()
+
+    cleared = db.query(ProcessedEmail).filter(
+        ProcessedEmail.user_id == current_user.id,
+        ProcessedEmail.gmail_message_id.in_(message_ids)
+    ).delete(synchronize_session=False)
+    db.commit()
+
+    return {
+        "matched": len(matches),
+        "cleared": cleared,
+        "existing_applications": len(existing_apps),
+        "emails": matches
+    }
+
+
 @router.get("/health")
 def gmail_health_check():
     """Check if Gmail service is accessible"""
