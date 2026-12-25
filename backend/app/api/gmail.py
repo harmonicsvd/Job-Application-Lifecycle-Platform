@@ -318,7 +318,7 @@ def _run_sync_in_thread(user_id: int, days_back: int, max_results: int, batch_si
 async def sync_gmail_emails(
     days_back: int = 7,
     max_results: int = 50,
-    batch_size: int = 3,
+    batch_size: int = 10,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):

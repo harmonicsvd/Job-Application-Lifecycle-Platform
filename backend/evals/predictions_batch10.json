@@ -1,0 +1,1235 @@
+[
+  {
+    "id": "1a1cecf89bc47bc3",
+    "subject": "Update about your application at grape insurance AG - Applied ML Engineer/Data Scientist",
+    "expected": {
+      "is_job_related": true,
+      "email_type": "rejection",
+      "company_name": "grape insurance AG",
+      "job_title": "Applied ML Engineer/Data Scientist",
+      "application_status": "Rejected"
+    },
+    "predicted": {
+      "is_job_related": true,
+      "email_type": "rejection",
+      "company_name": "grape insurance AG",
+      "job_title": "Applied ML Engineer/Data Scientist",
+      "application_date": "2026-11-12 00:00:00",
+      "interview_date": null,
+      "application_status": "Rejected",
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "The email explicitly references the user's prior application and informs them they are not moving forward, matching the rejection category."
+    }
+  },
+  {
+    "id": "1a1cef50c8fe9277",
+    "subject": "Your profile stands out for this popular role - apply now!",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.98,
+      "reasoning": "The email is a job advertisement from Stepstone encouraging the user to apply, not a response to an existing application."
+    }
+  },
+  {
+    "id": "1a1d0eedf8e5973a",
+    "subject": "Your 9am Job Digest - personalised freelance jobs for you (12/11)",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.98,
+      "reasoning": "The email is a newsletter with multiple job listings, not a reply to any submitted application."
+    }
+  },
+  {
+    "id": "1a1d2db100ee69a9",
+    "subject": "EY Deutschland and 5 other companies are looking for candidates like you",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.98,
+      "reasoning": "The email presents new job matches from Stepstone, serving as a job alert rather than a response to an application."
+    }
+  },
+  {
+    "id": "1a1d3cbe49c0fb12",
+    "subject": "10+ new job ads for your search alert: product engineer",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Email contains a job alert with multiple listings and invites to apply; no indication of a submitted application."
+    }
+  },
+  {
+    "id": "1a1d467a76449f85",
+    "subject": "Your profile stands out for this popular role - apply now!",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Email promotes a role and asks the user to apply; it is not a response to an existing application."
+    }
+  },
+  {
+    "id": "1a1e400111b2f65d",
+    "subject": "Your Application for REF3005R​: AI Engineer (Associate AI Developer) (f/m/d)  ",
+    "expected": {
+      "is_job_related": true,
+      "email_type": "rejection",
+      "company_name": "SAP IT Business Systeme",
+      "job_title": "AI Engineer (Associate AI Developer)",
+      "application_status": "Rejected"
+    },
+    "predicted": {
+      "is_job_related": true,
+      "email_type": "rejection",
+      "company_name": "SAP IT Business Systeme",
+      "job_title": "AI Engineer (Associate AI Developer)",
+      "application_date": null,
+      "interview_date": null,
+      "application_status": "Rejected",
+      "requires_review": false,
+      "confidence_score": 0.98,
+      "reasoning": "The message explicitly states the application was not successful, matching the rejection category."
+    }
+  },
+  {
+    "id": "1a1e450459022aab",
+    "subject": "Your Application at Accurids",
+    "expected": {
+      "is_job_related": true,
+      "email_type": "application_confirmation",
+      "company_name": "Accurids",
+      "job_title": null,
+      "application_status": "Applied"
+    },
+    "predicted": {
+      "is_job_related": true,
+      "email_type": "application_confirmation",
+      "company_name": "Accurids GmbH",
+      "job_title": null,
+      "application_date": "2026-11-16 00:00:00",
+      "interview_date": null,
+      "application_status": "Applied",
+      "requires_review": true,
+      "confidence_score": 0.97,
+      "reasoning": "Email confirms receipt of the user's application and indicates it will be reviewed, fitting the application_confirmation type."
+    }
+  },
+  {
+    "id": "1a1e4ec2ab4c9168",
+    "subject": "Your 9am Job Digest - personalised freelance jobs for you (16/11)",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Newsletter with curated freelance job listings; no reference to a submitted application."
+    }
+  },
+  {
+    "id": "1a1e88f1a396ac7a",
+    "subject": "Motion Designer (all genders) bei SERVICEPLAN Gruppe. 2 weitere Jobs als Music in hamburg",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Email is a job alert with multiple listings, no indication of a submitted application."
+    }
+  },
+  {
+    "id": "1a1e98c3f6d3e404",
+    "subject": "Cognizant: You have 3 job matches!",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Cognizant email is a job‑match alert, not a response to an application."
+    }
+  },
+  {
+    "id": "1a1ed894e2470c32",
+    "subject": "Klarinette und 2x Elementare Musikpädagogik bei Hamburger Konservatorium. 1 weiterer Job als Musikschule in hamburg",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Another Indeed job alert presenting new openings, no application receipt."
+    }
+  },
+  {
+    "id": "1a1f36546f888a35",
+    "subject": "Thanks for applying to Fin for the role of Forward Deployed Data Scientist",
+    "expected": {
+      "is_job_related": true,
+      "email_type": "application_confirmation",
+      "company_name": "Fin",
+      "job_title": "Forward Deployed Data Scientist",
+      "application_status": "Applied"
+    },
+    "predicted": {
+      "is_job_related": true,
+      "email_type": "application_confirmation",
+      "company_name": "Fin",
+      "job_title": "Forward Deployed Data Scientist",
+      "application_date": "2026-11-19 00:00:00",
+      "interview_date": null,
+      "application_status": "Applied",
+      "requires_review": true,
+      "confidence_score": 0.99,
+      "reasoning": "Email explicitly thanks the user for applying and confirms receipt of the application."
+    }
+  },
+  {
+    "id": "1a1f3d3b2d72c7c3",
+    "subject": "You have a great chance for an interview for this job",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Email is a job advertisement from Stepstone inviting the user to apply; it is not a response to a submitted application."
+    }
+  },
+  {
+    "id": "1a1f41a69fd9adfe",
+    "subject": "Your one-time-passcode",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Email contains a one‑time passcode for Vattenfall; it is unrelated to any job application."
+    }
+  },
+  {
+    "id": "1a1f5e16e9a6d5fc",
+    "subject": "New jobs posted from job.hdi.group",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Email is a job alert from HDI Group listing new openings; it does not reference a submitted application."
+    }
+  },
+  {
+    "id": "1a1f913177294a7e",
+    "subject": "New jobs posted from jobs.sonova.com",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Email is a job alert from Sonova AG with new job listings; it is not a response to an application."
+    }
+  },
+  {
+    "id": "1a1fb0c3543e42d5",
+    "subject": "Your Application: Data Scientist (Supply Chain Management) - Data Labs (m/f/d)",
+    "expected": {
+      "is_job_related": true,
+      "email_type": "application_confirmation",
+      "company_name": "SAP",
+      "job_title": "Data Scientist (Supply Chain Management) - Data Labs",
+      "application_status": "Applied"
+    },
+    "predicted": {
+      "is_job_related": true,
+      "email_type": "application_confirmation",
+      "company_name": "SAP",
+      "job_title": "Data Scientist (Supply Chain Management) - Data Labs",
+      "application_date": "2026-11-20 00:00:00",
+      "interview_date": null,
+      "application_status": "Applied",
+      "requires_review": true,
+      "confidence_score": 0.99,
+      "reasoning": "Email thanks the candidate for applying to SAP and states the recruiting team will review the application, matching an application confirmation."
+    }
+  },
+  {
+    "id": "1a20348c575ed203",
+    "subject": "Neue Jobs in Hamburg. Bewirb dich noch heute!",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Email is a Glassdoor job‑mail newsletter listing multiple positions; it does not pertain to a specific submitted application."
+    }
+  },
+  {
+    "id": "1a20636ebbc928a6",
+    "subject": "Re: Appointment",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Email is a coaching newsletter encouraging better application preparation; it is not a response to any submitted job application."
+    }
+  },
+  {
+    "id": "1a208920e814c837",
+    "subject": "Cognizant: You have 3 job matches!",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": "Cognizant",
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Email is a job alert listing new openings, not a response to a submitted application."
+    }
+  },
+  {
+    "id": "1a209eaaef7d741d",
+    "subject": "New jobs published by jobs.volkswagen-group.com",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": "Volkswagen Group",
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Email is a periodic job alert with new listings, not a reply to an application."
+    }
+  },
+  {
+    "id": "1a21865811a83319",
+    "subject": "Your 9am Job Digest - personalised freelance jobs for you (26/11)",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": "9am",
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Email is a freelance job digest newsletter, not a response to any application."
+    }
+  },
+  {
+    "id": "1a218f2c446402d5",
+    "subject": "Duo’s counting down to today’s lesson",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": "Duolingo",
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Practice reminder email, unrelated to job applications."
+    }
+  },
+  {
+    "id": "1a21d3ca3888f0b1",
+    "subject": "Cognizant: You have 3 job matches!",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": "Cognizant",
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Another job alert from Cognizant, not a response to an application."
+    }
+  },
+  {
+    "id": "1a21d83af457fd29",
+    "subject": "New jobs posted from jobs.oetker.com",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": "Dr. Oetker",
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Job alert from Dr. Oetker, not a reply to a submitted application."
+    }
+  },
+  {
+    "id": "1a21e60b0b7a01b2",
+    "subject": "Google Orchestrator, llama.cpp 1.0, The \"Token Tax,\" and Agent Messaging",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": "DeepLearning.AI",
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Newsletter from DeepLearning.AI, not related to any job application."
+    }
+  },
+  {
+    "id": "1a2266e484d60a70",
+    "subject": "Your profile stands out for this popular role - apply now!",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "The email is an invitation to apply for a role (Machine Learning Engineer) from a job board, not a response to a submitted application."
+    }
+  },
+  {
+    "id": "1a22b92c9d7589ce",
+    "subject": "Your personal jobseeker summary for last week",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "The email is a weekly job‑seeker summary from XING, containing no information about a specific application status."
+    }
+  },
+  {
+    "id": "1a2307f18f47c569",
+    "subject": "10+ new job ads for your search alert: machine learning engineer",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "The email is a job‑alert list of new openings, not a reply to an application the user has already submitted."
+    }
+  },
+  {
+    "id": "1a234fb4d39f615d",
+    "subject": "EY-Parthenon and 8 other companies are looking for candidates like you",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "The email is a job alert from Stepstone recommending new openings, not a response to a submitted application."
+    }
+  },
+  {
+    "id": "1a236f92f079ada4",
+    "subject": "Neue Jobs in Forchheim, Bayern. Bewirb dich noch heute!",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "The email is a Glassdoor newsletter presenting new job listings, not a reply to an application."
+    }
+  },
+  {
+    "id": "1a23725184d868c1",
+    "subject": "Your profile stands out for this popular role - apply now!",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "The email is a Stepstone recommendation of a 'Junior AI Developer' role, not a response to any prior application."
+    }
+  },
+  {
+    "id": "1a2374c00130c863",
+    "subject": "Cognizant: You have 3 job matches!",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "The email is a job‑alert newsletter from Cognizant offering three matched positions. It does not reference a submitted application or any hiring decision."
+    }
+  },
+  {
+    "id": "1a23c1a92501ef16",
+    "subject": "New job opportunities for you",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.98,
+      "reasoning": "StepStone email presents new job opportunities (AI Engineer / Data Scientist) and includes a link to apply. It is an invitation to apply, not a response to an existing application."
+    }
+  },
+  {
+    "id": "1a23bd6474b471c9",
+    "subject": "Your profile stands out for this popular role - apply now!",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.98,
+      "reasoning": "Another StepStone email promoting a \"Hot job\" (Big Data Engineer) with a link to apply. No indication that the user has already applied, so it is not a job‑application‑related message."
+    }
+  },
+  {
+    "id": "1a24321f73a02b64",
+    "subject": "Neuigkeiten zu Ihrer Bewerbung von Musikschule Hamburg - HOME MUSIC TEACHERS",
+    "expected": {
+      "is_job_related": true,
+      "email_type": "rejection",
+      "company_name": "Musikschule Hamburg - HOME MUSIC TEACHERS",
+      "job_title": "Instrumentallehrer*in (m/w/d)",
+      "application_status": "Rejected"
+    },
+    "predicted": {
+      "is_job_related": true,
+      "email_type": "rejection",
+      "company_name": "Musikschule Hamburg - HOME MUSIC TEACHERS",
+      "job_title": "Instrumentallehrer*in (m/w/d) gesucht! INITIATIV",
+      "application_date": null,
+      "interview_date": null,
+      "application_status": "Rejected",
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "The email explicitly states that the applicant's submission was not selected, which is a clear rejection of a previously submitted application."
+    }
+  },
+  {
+    "id": "1a24b60d2699d1a7",
+    "subject": "Neue Jobs in Hamburg. Bewirb dich noch heute!",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": "Glassdoor",
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Newsletter with job listings, no indication of a prior application by the user."
+    }
+  },
+  {
+    "id": "1a25602974f3b061",
+    "subject": "Associate Forward Deployed Engineer - Heyra",
+    "expected": {
+      "is_job_related": true,
+      "email_type": "rejection",
+      "company_name": "Heyra",
+      "job_title": "Associate Forward Deployed Engineer",
+      "application_status": "Rejected"
+    },
+    "predicted": {
+      "is_job_related": true,
+      "email_type": "rejection",
+      "company_name": "Heyra",
+      "job_title": "Forward Deployed Engineer",
+      "application_date": null,
+      "interview_date": null,
+      "application_status": "Rejected",
+      "requires_review": false,
+      "confidence_score": 0.98,
+      "reasoning": "Explicit rejection of the user's application for the Forward Deployed Engineer role at Heyra."
+    }
+  },
+  {
+    "id": "1a259124df74d0a1",
+    "subject": "The Inference Paradox: Cheaper Tokens, Bigger AI Bills",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": "LinkedIn",
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Content is a newsletter article, not related to any user application."
+    }
+  },
+  {
+    "id": "1a25b669c163dbc3",
+    "subject": "Cognizant: You have 3 job matches!",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": "Cognizant",
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Job‑match alert generated by Cognizant, no prior application referenced."
+    }
+  },
+  {
+    "id": "1a25def6d93e37c7",
+    "subject": "9+ current job recommendations, 6 current contact suggestions and other updates",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": "XING",
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Weekly job recommendation summary, not a response to an application."
+    }
+  },
+  {
+    "id": "1a25e62d709c94e4",
+    "subject": "Notification of Electronic Communication for your Amazon Germany - Ops Salesforce Background Check (Y101809159)",
+    "expected": {
+      "is_job_related": true,
+      "email_type": "other_job_related",
+      "company_name": "Amazon",
+      "job_title": null,
+      "application_status": null
+    },
+    "predicted": {
+      "is_job_related": true,
+      "email_type": "follow_up",
+      "company_name": "Amazon Germany",
+      "job_title": "Ops Salesforce",
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": true,
+      "confidence_score": 0.96,
+      "reasoning": "Background‑check notice tied to a screening request for a role at Amazon Germany, indicating a post‑application step."
+    }
+  },
+  {
+    "id": "1a260600dbe87ab6",
+    "subject": "Your 9am Job Digest - personalised freelance jobs for you (10/12)",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": "9am",
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Personalised job digest presenting new opportunities, not a reply to a submitted application."
+    }
+  },
+  {
+    "id": "1a263e783e36f750",
+    "subject": "Your Job Search Is Eating Your Life. Where Are the Interviews?",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Newsletter from Substack, no reference to a submitted application."
+    }
+  },
+  {
+    "id": "1a263fa1d00d79c9",
+    "subject": "10+ new job ads for your search alert: machine learning engineer",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Job alert email from XING, contains new job postings, not a response to an application."
+    }
+  },
+  {
+    "id": "1a26707bcb82200d",
+    "subject": "You have a recovery contact request",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Google recovery contact request, unrelated to any job application."
+    }
+  },
+  {
+    "id": "1a26877392235575",
+    "subject": "cbs Corporate Business Solutions Unternehmensberatung GmbH and 7 other companies are looking for candidates like you",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Stepstone job match newsletter, invites to apply but does not reference a submitted application."
+    }
+  },
+  {
+    "id": "1a273bc72b8fa3bc",
+    "subject": "Your profile stands out for this popular role - apply now!",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.96,
+      "reasoning": "Email is a job alert inviting the user to apply for a role at HDI AG, not a response to a submitted application."
+    }
+  },
+  {
+    "id": "1a274d3d889dedc8",
+    "subject": "Build failed for Sniff",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.97,
+      "reasoning": "Build failure notification from Railway, unrelated to any job application."
+    }
+  },
+  {
+    "id": "1a277b6702c62358",
+    "subject": "SVA System Vertrieb Alexander GmbH and 5 other companies are looking for candidates like you",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.96,
+      "reasoning": "Another job alert from Stepstone presenting new matches, not a response to an existing application."
+    }
+  },
+  {
+    "id": "1a27aca148fa8198",
+    "subject": "You shared some Google Account data with Dribbble",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.97,
+      "reasoning": "Google account data sharing summary for Dribbble, unrelated to job applications."
+    }
+  },
+  {
+    "id": "1a27f57ad9ccc874",
+    "subject": "Your Application with ICF",
+    "expected": {
+      "is_job_related": true,
+      "email_type": "rejection",
+      "company_name": "ICF",
+      "job_title": "Associate Data Scientist",
+      "application_status": "Rejected"
+    },
+    "predicted": {
+      "is_job_related": true,
+      "email_type": "rejection",
+      "company_name": "ICF",
+      "job_title": "Associate Data Scientist",
+      "application_date": null,
+      "interview_date": null,
+      "application_status": "Rejected",
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "Email from ICF HR explicitly states the candidate is not moving forward for the Associate Data Scientist role, a clear rejection of a submitted application."
+    }
+  },
+  {
+    "id": "1a288fb4503ed2db",
+    "subject": "Your application with McKinsey & Company",
+    "expected": {
+      "is_job_related": true,
+      "email_type": "rejection",
+      "company_name": "McKinsey & Company",
+      "job_title": "Junior Associate - Tech & AI",
+      "application_status": "Rejected"
+    },
+    "predicted": {
+      "is_job_related": true,
+      "email_type": "rejection",
+      "company_name": "McKinsey & Company",
+      "job_title": "Junior Associate - Tech & AI",
+      "application_date": null,
+      "interview_date": null,
+      "application_status": "Rejected",
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "The email is a rejection notice from McKinsey Recruiting, directly responding to the user's submitted application for the Junior Associate - Tech & AI role."
+    }
+  },
+  {
+    "id": "1a289763103f79b7",
+    "subject": "Thank you for participating in HackerRank Orchestrate",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.98,
+      "reasoning": "The email is a participation certificate from HackerRank, unrelated to any job application."
+    }
+  },
+  {
+    "id": "1a28d329dd562c41",
+    "subject": "10+ new job ads for your search alert: product engineer",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.98,
+      "reasoning": "The email is a XING job alert containing multiple job advertisements, not a response to a submitted application."
+    }
+  },
+  {
+    "id": "1a28e01bafd143c2",
+    "subject": "(Junior) Data Scientist (all gender) job at Havas Media Germany - Actively recruiting",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.98,
+      "reasoning": "The email is a LinkedIn job alert with several job postings, not a response to any application the user has submitted."
+    }
+  },
+  {
+    "id": "1a29169a42c342fc",
+    "subject": "Efficio and 5 other companies are looking for candidates like you",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "The email is a job‑alert newsletter from Stepstone, listing new openings. It does not reference any application the user submitted."
+    }
+  },
+  {
+    "id": "1a29d4a7e8458fd0",
+    "subject": "Your application - ​Energy Forecasting Expert​ at Vattenfall",
+    "expected": {
+      "is_job_related": true,
+      "email_type": "follow_up",
+      "company_name": "Vattenfall",
+      "job_title": "Energy Forecasting Expert",
+      "application_status": "Applied"
+    },
+    "predicted": {
+      "is_job_related": true,
+      "email_type": "follow_up",
+      "company_name": "Vattenfall",
+      "job_title": "Energy Forecasting Expert",
+      "application_date": null,
+      "interview_date": null,
+      "application_status": "Applied",
+      "requires_review": true,
+      "confidence_score": 0.98,
+      "reasoning": "The subject references the user's application and the body provides a status update on that application, indicating the process is delayed but still under review."
+    }
+  },
+  {
+    "id": "1a2a852ca7a72565",
+    "subject": "New jobs posted from www.jobs.global.fujitsu.com",
+    "expected": {
+      "is_job_related": false,
+      "email_type": "not_job_related"
+    },
+    "predicted": {
+      "is_job_related": false,
+      "email_type": "not_job_related",
+      "company_name": null,
+      "job_title": null,
+      "application_date": null,
+      "interview_date": null,
+      "application_status": null,
+      "requires_review": false,
+      "confidence_score": 0.99,
+      "reasoning": "The email is a job‑alert from Fujitsu’s talent community, listing new job postings. It does not acknowledge or respond to any specific application."
+    }
+  }
+]

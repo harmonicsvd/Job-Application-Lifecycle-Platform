@@ -13,6 +13,27 @@ from app.models import User
 backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 load_dotenv(os.path.join(backend_dir, '.env'))
 
+# Token estimator for pre-flight batch sizing. tiktoken's cl100k_base is a
+# close approximation of Groq's BPE tokenizer; falls back to a conservative
+# chars/3 heuristic if tiktoken is unavailable.
+try:
+    import tiktoken
+    _tokenizer = tiktoken.get_encoding("cl100k_base")
+except Exception:
+    _tokenizer = None
+
+
+def estimate_tokens(text: str) -> int:
+    """Estimate how many tokens `text` will consume.
+
+    Uses tiktoken when available; otherwise assumes ~3 chars/token
+    (conservative for English prose, code, and non-Latin text)."""
+    if not text:
+        return 0
+    if _tokenizer is not None:
+        return len(_tokenizer.encode(text))
+    return max(1, len(text) // 3)
+
 class GroqAIService(AIServiceBase):
     """Groq-based AI service implementation"""
     
@@ -189,6 +210,35 @@ IMPORTANT:
 """
         return prompt
 
+    # Estimated prompt tokens per request. Groq's TPM limit is 8000/min and
+    # back-to-back requests share that window, so keep headroom.
+    TOKEN_BUDGET = 6500
+
+    def _pack_batches(self, emails: List[Dict[str, str]], batch_size: int) -> List[List[Dict[str, str]]]:
+        """Group emails so each request's estimated prompt stays under
+        TOKEN_BUDGET, with batch_size as a hard cap on emails per request.
+        Self-tunes batch count to content size - big emails get small batches,
+        small emails get packed together."""
+        instruction_overhead = estimate_tokens(self._build_batch_prompt([], None))
+        batches, cur, cur_est = [], [], instruction_overhead
+        for email in emails:
+            body = (email.get("body") or "")[:3000]
+            email_est = (
+                estimate_tokens(email.get("subject", ""))
+                + estimate_tokens(email.get("sender", ""))
+                + estimate_tokens(email.get("date", ""))
+                + estimate_tokens(body)
+                + 60  # per-email formatting overhead in the prompt template
+            )
+            if cur and (cur_est + email_est > self.TOKEN_BUDGET or len(cur) >= batch_size):
+                batches.append(cur)
+                cur, cur_est = [], instruction_overhead
+            cur.append(email)
+            cur_est += email_est
+        if cur:
+            batches.append(cur)
+        return batches
+
     def analyze_emails_batch(
         self,
         emails: List[Dict[str, str]],
@@ -212,10 +262,12 @@ IMPORTANT:
         # NOTE: token counters are cumulative per service instance (one sync),
         # not reset here since this method is called once per Gmail batch.
 
+        batches = self._pack_batches(emails, batch_size)
+
         # Process in batches
-        for i in range(0, len(emails), batch_size):
-            batch = emails[i:i + batch_size]
-            print(f"[Groq] Processing batch {i//batch_size + 1}/{(len(emails) + batch_size - 1)//batch_size} ({len(batch)} emails)")
+        done = 0
+        for bi, batch in enumerate(batches):
+            print(f"[Groq] Processing batch {bi + 1}/{len(batches)} ({len(batch)} emails)")
 
             # Retry logic for TPM errors with exponential backoff
             max_retries = 3
@@ -250,7 +302,7 @@ IMPORTANT:
                         ct = getattr(response.usage, 'completion_tokens', 0) or 0
                         self.total_prompt_tokens += pt
                         self.total_completion_tokens += ct
-                        print(f"[Groq] Batch {i//batch_size + 1}: {pt} prompt + {ct} completion tokens")
+                        print(f"[Groq] Batch {bi + 1}: {pt} prompt + {ct} completion tokens")
 
                     # Parse the response
                     result_text = response.choices[0].message.content
@@ -271,11 +323,24 @@ IMPORTANT:
                     print(f"[Groq] Batch analysis error: {e}")
                     error_str = str(e)
 
-                    # Request too large (413) - this batch can never succeed, mark its
-                    # emails as failed and continue with the next sub-batch
+                    # Request too large (413) - split the batch in half and
+                    # retry recursively so no email is silently skipped. A
+                    # single oversized email still falls back to a safe default.
                     if "Request too large" in error_str or "Error code: 413" in error_str:
-                        print(f"[Groq] Request too large, skipping {len(batch)} emails")
-                        for email in batch:
+                        if len(batch) > 1:
+                            print(f"[Groq] Request too large ({len(batch)} emails), splitting batch")
+                            mid = len(batch) // 2
+                            for sub_batch in (batch[:mid], batch[mid:]):
+                                sub_results = self.analyze_emails_batch(
+                                    sub_batch, batch_size=len(sub_batch),
+                                    seen_companies=seen_companies
+                                )
+                                results.extend(sub_results)
+                                if self.quota_hit:
+                                    return results
+                            success = True
+                        else:
+                            print(f"[Groq] Single email too large, marking as failed")
                             results.append(EmailAnalysisResult(
                                 is_job_related=False,
                                 email_type=None,
@@ -288,7 +353,7 @@ IMPORTANT:
                                 confidence_score=0.0,
                                 reasoning=f"Request too large for analysis: {str(e)[:100]}"
                             ))
-                        success = True
+                            success = True
                     # Check if it's a TPM error (tokens per minute)
                     elif "tokens per minute" in error_str or "TPM" in error_str:
                         if retry_count < max_retries - 1:
@@ -327,7 +392,8 @@ IMPORTANT:
                         success = True
 
             if progress_callback:
-                progress_callback(i + len(batch), len(emails), "Analyzing emails...")
+                progress_callback(done + len(batch), len(emails), "Analyzing emails...")
+            done += len(batch)
 
         print(f"[Groq] Token usage so far this sync: {self.total_prompt_tokens} prompt + {self.total_completion_tokens} completion = {self.total_prompt_tokens + self.total_completion_tokens} total")
         return results
