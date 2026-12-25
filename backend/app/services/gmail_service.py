@@ -13,6 +13,7 @@ import time
 from sqlalchemy.orm import Session
 from app.models import GmailToken
 from app.utils.encryption import encrypt_gmail_token, decrypt_gmail_token
+from app.utils.text import html_to_text
 
 # Load .env
 backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -176,8 +177,10 @@ class GmailService:
             for header in message['payload']['headers']:
                 headers[header['name'].lower()] = header['value']
             
-            # Extract body
-            body = self._extract_body(message['payload'])
+            # Extract body and strip HTML markup so downstream consumers
+            # (Groq prompt) get real text within their char budget instead of
+            # <style>/table junk.
+            body = html_to_text(self._extract_body(message['payload']))
             
             return {
                 'id': message_id,
