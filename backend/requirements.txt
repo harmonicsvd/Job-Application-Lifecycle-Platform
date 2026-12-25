@@ -28,3 +28,4 @@ python-multipart==0.0.12
 itsdangerous
 
 sendgrid>=6.11.0
+tiktoken>=0.8,<0.9
