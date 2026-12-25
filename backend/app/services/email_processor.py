@@ -100,7 +100,7 @@ class EmailProcessor:
 
         try:
             # Process Gmail batches as they arrive
-            for gmail_batch in self.gmail_service.get_recent_emails_streaming(days_back, max_results, gmail_batch_size):
+            for gmail_batch in self.gmail_service.get_recent_emails_streaming(days_back, max_results, gmail_batch_size, skip_ids=processed_message_ids):
                 # Skip already-processed emails before spending Groq tokens on them
                 if processed_message_ids:
                     new_emails = [e for e in gmail_batch if e.get('id') not in processed_message_ids]
