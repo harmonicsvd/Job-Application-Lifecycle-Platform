@@ -2,7 +2,6 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 from typing import List
 from datetime import datetime, timezone
-from difflib import SequenceMatcher
 from app.services.email_processor import EmailProcessor
 from app.database import get_db, SessionLocal
 from app.models import JobApplication, JobStatus, ProcessedEmail
@@ -11,35 +10,14 @@ from app.schemas_ai import EmailType
 from dateutil import parser as dateutil_parser
 from app.auth import get_current_user
 from app.models import User
+from app.services.job_matching import (
+    calculate_similarity,
+    clean_field,
+    find_matching_application,
+    find_similar_application,
+)
 
 router = APIRouter(prefix="/api/gmail", tags=["gmail"])
-
-def calculate_similarity(str1: str, str2: str) -> float:
-    """Calculate similarity between two strings (0-1 scale)"""
-    if not str1 or not str2:
-        return 0.0
-    return SequenceMatcher(None, str1.lower(), str2.lower()).ratio()
-
-def find_similar_application(company: str, role: str, user_id: int, db: Session):
-    """Find existing application with similar company and role"""
-    # Get all applications for this user
-    all_apps = db.query(JobApplication).filter(JobApplication.user_id == user_id).all()
-
-    for app in all_apps:
-        # Company similarity must be > 60%
-        company_similarity = calculate_similarity(company, app.company)
-        if company_similarity > 0.6:
-            # If company is 100% match, do NOT use fuzzy matching for role
-            # Different roles at same company should create NEW applications
-            if company_similarity == 1.0:
-                # Skip - exact company match should have been caught by exact matching
-                continue
-            # For partial company matches (60-99%), also check role similarity
-            role_similarity = calculate_similarity(role, app.role)
-            if role_similarity > 0.5:
-                return app
-
-    return None
 
 
 async def run_sync_background(user_id: int, days_back: int, max_results: int, batch_size: int):
@@ -107,54 +85,26 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
                 print("  -> Skipping (job ad)")
                 continue
             
-            # Skip if company or role is missing (mark for review instead)
-            if not analysis.company_name or not analysis.job_title:
-                print(f"  -> Skipping (missing company or role - requires review)")
+            # Normalize sentinel values ("Unknown", "N/A", ...) to missing
+            company_name = clean_field(analysis.company_name)
+            job_title = clean_field(analysis.job_title)
+
+            # Skip only if BOTH company and role are missing
+            if not company_name and not job_title:
+                print(f"  -> Skipping (missing company and role - requires review)")
                 continue
-            
-            existing = None
 
-            # Check for exact match first (company + subject + role) - most precise
-            if analysis.job_title and analysis.job_title != "Unknown":
-                existing = db.query(JobApplication).filter(
-                    JobApplication.company == analysis.company_name,
-                    JobApplication.email_subject == email['subject'],
-                    JobApplication.role == analysis.job_title,
-                    JobApplication.user_id == user_id
-                ).first()
-                print(f"  -> Checking for exact match (company + subject + role): '{analysis.company_name}' + '{analysis.job_title}', found: {existing is not None}")
-
-            # If no exact match, check for company + role exact match (same role, different subject)
-            if not existing and analysis.job_title and analysis.job_title != "Unknown":
-                existing = db.query(JobApplication).filter(
-                    JobApplication.company == analysis.company_name,
-                    JobApplication.role == analysis.job_title,
-                    JobApplication.user_id == user_id
-                ).first()
-                print(f"  -> Checking for exact match (company + role): '{analysis.company_name}' + '{analysis.job_title}', found: {existing is not None}")
-
-            # If still no match and role is unknown, check company + subject (for status updates without role)
-            if not existing and (not analysis.job_title or analysis.job_title == "Unknown"):
-                existing = db.query(JobApplication).filter(
-                    JobApplication.company == analysis.company_name,
-                    JobApplication.email_subject == email['subject'],
-                    JobApplication.user_id == user_id
-                ).first()
-                print(f"  -> Checking for exact match (company + subject) [role unknown]: '{analysis.company_name}', found: {existing is not None}")
-
-            # If still no match, try fuzzy matching
-            if not existing:
-                print(f"  -> No exact match, trying fuzzy matching...")
-                existing = find_similar_application(
-                    analysis.company_name or "Unknown",
-                    analysis.job_title or "Unknown",
-                    user_id,
-                    db
-                )
-                if existing:
-                    print(f"  -> Found similar application (company: {existing.company}, role: {existing.role})")
-                else:
-                    print(f"  -> No similar application found, will create new")
+            # Skip if role is missing and we can't confidently attach this
+            # email to an existing application (avoids "Unknown" role rows)
+            existing, can_create = find_matching_application(
+                company_name, job_title, email['subject'], user_id, db
+            )
+            print(f"  -> Match result: existing={existing.id if existing else None}, can_create={can_create}")
+            if existing:
+                print(f"  -> Matched application: {existing.company} - {existing.role}")
+            elif not can_create:
+                print(f"  -> Skipping (role unknown, ambiguous company match - requires review)")
+                continue
             
             # Create new job application
             # Convert application date if available
@@ -238,8 +188,8 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
             new_application = JobApplication(
                 user_id=user_id,
                 gmail_message_id=email['id'],
-                company=analysis.company_name or "Unknown",
-                role=analysis.job_title or "Unknown",
+                company=company_name or "Unknown",
+                role=job_title or "Unknown",
                 status=status,
                 application_date=app_date,
                 email_subject=email['subject'],

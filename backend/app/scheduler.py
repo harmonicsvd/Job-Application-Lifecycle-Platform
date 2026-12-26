@@ -162,47 +162,23 @@ async def scheduled_sync():
                             logger.info(f"Skipping (job ad): {email['subject'][:50]}...")
                             continue
 
-                        existing = None
+                        # Normalize sentinel values ("Unknown", "N/A", ...) to missing
+                        from app.services.job_matching import clean_field, find_matching_application
+                        company_name = clean_field(analysis.company_name)
+                        job_title = clean_field(analysis.job_title)
 
-                        # Check for exact match first (company + subject + role) - most precise
-                        if analysis.job_title and analysis.job_title != "Unknown":
-                            existing = db.query(JobApplication).filter(
-                                JobApplication.company == analysis.company_name,
-                                JobApplication.email_subject == email['subject'],
-                                JobApplication.role == analysis.job_title,
-                                JobApplication.user_id == user.id
-                            ).first()
-                            logger.info(f"  -> Checking for existing (company + subject + role): '{analysis.company_name}' + '{analysis.job_title}', found: {existing is not None}")
+                        if not company_name and not job_title:
+                            logger.info(f"Skipping (missing company and role - requires review): {email['subject'][:50]}...")
+                            continue
 
-                        # If no exact match, check for company + role exact match (same role, different subject)
-                        if not existing and analysis.job_title and analysis.job_title != "Unknown":
-                            existing = db.query(JobApplication).filter(
-                                JobApplication.company == analysis.company_name,
-                                JobApplication.role == analysis.job_title,
-                                JobApplication.user_id == user.id
-                            ).first()
-                            logger.info(f"  -> Checking for existing (company + role): '{analysis.company_name}' + '{analysis.job_title}', found: {existing is not None}")
-
-                        # If still no match and role is unknown, check company + subject (for status updates without role)
-                        if not existing and (not analysis.job_title or analysis.job_title == "Unknown"):
-                            existing = db.query(JobApplication).filter(
-                                JobApplication.company == analysis.company_name,
-                                JobApplication.email_subject == email['subject'],
-                                JobApplication.user_id == user.id
-                            ).first()
-                            logger.info(f"  -> Checking for existing (company + subject) [role unknown]: '{analysis.company_name}', found: {existing is not None}")
-
-                        # If still no match, check if there's only ONE application for this company
-                        # and the new email doesn't have a role (likely a status update email)
-                        if not existing and (not analysis.job_title or analysis.job_title == "Unknown"):
-                            company_apps = db.query(JobApplication).filter(
-                                JobApplication.company == analysis.company_name,
-                                JobApplication.user_id == user.id
-                            ).all()
-
-                            if len(company_apps) == 1:
-                                existing = company_apps[0]
-                                logger.info(f"  -> Found single existing application for company, using: {existing.role}")
+                        existing, can_create = find_matching_application(
+                            company_name, job_title, email['subject'], user.id, db
+                        )
+                        if existing:
+                            logger.info(f"  -> Matched application {existing.id}: {existing.company} - {existing.role}")
+                        elif not can_create:
+                            logger.info(f"Skipping (role unknown, ambiguous company match - requires review): {email['subject'][:50]}...")
+                            continue
 
                         # Convert application date if available
                         app_date = analysis.application_date
@@ -284,8 +260,8 @@ async def scheduled_sync():
                         new_application = JobApplication(
                             user_id=user.id,
                             gmail_message_id=email['id'],
-                            company=analysis.company_name or "Unknown",
-                            role=analysis.job_title or "Unknown",
+                            company=company_name or "Unknown",
+                            role=job_title or "Unknown",
                             status=status,
                             application_date=app_date,
                             email_subject=email['subject'],
