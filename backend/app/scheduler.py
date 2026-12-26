@@ -6,7 +6,7 @@ from app.models import JobApplication
 import os
 import asyncio
 import threading
-from datetime import datetime, timezone
+from datetime import datetime
 import logging
 
 logger = logging.getLogger(__name__)
@@ -144,9 +144,7 @@ async def scheduled_sync():
                     if quota_hit:
                         any_quota_hit = True
 
-                    from app.schemas_ai import EmailType
-                    from app.models import JobStatus
-                    from dateutil import parser as dateutil_parser
+                    from app.services.job_matching import process_analysis_for_application
 
                     for item in job_emails:
                         email = item['email']
@@ -157,123 +155,12 @@ async def scheduled_sync():
                             logger.info(f"Skipping already processed message: {email['subject'][:50]}...")
                             continue
 
-                        # Skip if not a real application (job ads, etc.)
-                        if analysis.email_type in ['other_job_related', 'not_job_related']:
-                            logger.info(f"Skipping (job ad): {email['subject'][:50]}...")
-                            continue
-
-                        # Normalize sentinel values ("Unknown", "N/A", ...) to missing
-                        from app.services.job_matching import clean_field, find_matching_application
-                        company_name = clean_field(analysis.company_name)
-                        job_title = clean_field(analysis.job_title)
-
-                        if not company_name and not job_title:
-                            logger.info(f"Skipping (missing company and role - requires review): {email['subject'][:50]}...")
-                            continue
-
-                        existing, can_create = find_matching_application(
-                            company_name, job_title, email['subject'], user.id, db
-                        )
-                        if existing:
-                            logger.info(f"  -> Matched application {existing.id}: {existing.company} - {existing.role}")
-                        elif not can_create:
-                            logger.info(f"Skipping (role unknown, ambiguous company match - requires review): {email['subject'][:50]}...")
-                            continue
-
-                        # Convert application date if available
-                        app_date = analysis.application_date
-                        if not app_date:
-                            try:
-                                email_date_str = email['date']
-                                app_date = dateutil_parser.parse(email_date_str)
-                            except:
-                                app_date = None
-
-                        # Normalize to naive UTC so it can be compared with DB datetimes
-                        if app_date and app_date.tzinfo is not None:
-                            app_date = app_date.astimezone(timezone.utc).replace(tzinfo=None)
-
-                        if existing:
-                            # Update existing application with new status
-                            status_mapping = {
-                                'Applied': JobStatus.APPLIED,
-                                'Interviewing': JobStatus.INTERVIEWING,
-                                'Offer': JobStatus.OFFER,
-                                'Rejected': JobStatus.REJECTED,
-                                'Withdrawn': JobStatus.WITHDRAWN
-                            }
-
-                            if analysis.application_status:
-                                new_status = status_mapping.get(analysis.application_status.value, existing.status)
-                            else:
-                                email_type_mapping = {
-                                    EmailType.APPLICATION_CONFIRMATION: JobStatus.APPLIED,
-                                    EmailType.INTERVIEW_INVITATION: JobStatus.INTERVIEWING,
-                                    EmailType.REJECTION: JobStatus.REJECTED,
-                                    EmailType.OFFER: JobStatus.OFFER,
-                                    EmailType.FOLLOW_UP: JobStatus.APPLIED,
-                                }
-                                new_status = email_type_mapping.get(analysis.email_type, existing.status)
-
-                            status_hierarchy = {
-                                JobStatus.APPLIED: 1,
-                                JobStatus.INTERVIEWING: 2,
-                                JobStatus.OFFER: 3,
-                                JobStatus.REJECTED: 4,
-                                JobStatus.WITHDRAWN: 5
-                            }
-
-                            if status_hierarchy.get(new_status, 0) >= status_hierarchy.get(existing.status, 0):
-                                existing.status = new_status
-                                existing.notes = f"AI analysis: {analysis.reasoning}"
-                                existing.updated_at = datetime.now()
-                                # Update application_date if the new email has a more recent date
-                                if app_date and (not existing.application_date or app_date > existing.application_date):
-                                    existing.application_date = app_date
-                                db.commit()
-                                db.refresh(existing)
-                                user_saved_count += 1
-                                logger.info(f"Updated existing application: {analysis.company_name} - {new_status}")
-                            continue
-
-                        # Create new job application
-                        status_mapping = {
-                            'Applied': JobStatus.APPLIED,
-                            'Interviewing': JobStatus.INTERVIEWING,
-                            'Offer': JobStatus.OFFER,
-                            'Rejected': JobStatus.REJECTED,
-                            'Withdrawn': JobStatus.WITHDRAWN
-                        }
-
-                        if analysis.application_status:
-                            status = status_mapping.get(analysis.application_status.value, JobStatus.APPLIED)
+                        outcome, app = process_analysis_for_application(email, analysis, user.id, db)
+                        if outcome in ("updated", "created"):
+                            user_saved_count += 1
+                            logger.info(f"{outcome.capitalize()} application {app.id}: {app.company} - {app.role} ({app.status})")
                         else:
-                            email_type_mapping = {
-                                EmailType.APPLICATION_CONFIRMATION: JobStatus.APPLIED,
-                                EmailType.INTERVIEW_INVITATION: JobStatus.INTERVIEWING,
-                                EmailType.REJECTION: JobStatus.REJECTED,
-                                EmailType.OFFER: JobStatus.OFFER,
-                                EmailType.FOLLOW_UP: JobStatus.APPLIED,
-                            }
-                            status = email_type_mapping.get(analysis.email_type, JobStatus.APPLIED)
-
-                        new_application = JobApplication(
-                            user_id=user.id,
-                            gmail_message_id=email['id'],
-                            company=company_name or "Unknown",
-                            role=job_title or "Unknown",
-                            status=status,
-                            application_date=app_date,
-                            email_subject=email['subject'],
-                            email_sender=email['sender'],
-                            notes=f"AI analysis: {analysis.reasoning}"
-                        )
-
-                        db.add(new_application)
-                        db.commit()
-                        db.refresh(new_application)
-                        user_saved_count += 1
-                        logger.info(f"Saved new application: {analysis.company_name} - {analysis.job_title}")
+                            logger.info(f"Skipping ({outcome}): {email['subject'][:50]}...")
 
                     total_emails += len(job_emails)
                     total_applications += user_saved_count
