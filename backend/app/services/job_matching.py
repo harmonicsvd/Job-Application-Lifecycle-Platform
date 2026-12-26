@@ -7,11 +7,14 @@ sentinel values like "Unknown"/"N/A" as missing data.
 """
 
 import re
+from datetime import datetime, timezone
 from typing import Optional, Tuple
 
+from dateutil import parser as dateutil_parser
 from sqlalchemy.orm import Session
 
-from app.models import JobApplication
+from app.models import JobApplication, JobStatus
+from app.schemas_ai import EmailType
 
 # Values the LLM sometimes returns instead of real data
 _SENTINELS = {"unknown", "n/a", "na", "none", "null", "tbd", "notspecified", "notapplicable"}
@@ -143,3 +146,110 @@ def find_similar_application(company: str, role: str, user_id: int, db: Session)
     Ignores subject matching; used by tests and legacy callers."""
     app, _ = find_matching_application(company, role, None, user_id, db)
     return app
+
+
+_STATUS_MAPPING = {
+    'Applied': JobStatus.APPLIED,
+    'Interviewing': JobStatus.INTERVIEWING,
+    'Offer': JobStatus.OFFER,
+    'Rejected': JobStatus.REJECTED,
+    'Withdrawn': JobStatus.WITHDRAWN
+}
+
+_EMAIL_TYPE_MAPPING = {
+    EmailType.APPLICATION_CONFIRMATION: JobStatus.APPLIED,
+    EmailType.INTERVIEW_INVITATION: JobStatus.INTERVIEWING,
+    EmailType.REJECTION: JobStatus.REJECTED,
+    EmailType.OFFER: JobStatus.OFFER,
+    EmailType.FOLLOW_UP: JobStatus.APPLIED,
+}
+
+_STATUS_HIERARCHY = {
+    JobStatus.APPLIED: 1,
+    JobStatus.INTERVIEWING: 2,
+    JobStatus.OFFER: 3,
+    JobStatus.REJECTED: 4,
+    JobStatus.WITHDRAWN: 5
+}
+
+
+def _map_status(analysis, default: JobStatus) -> JobStatus:
+    if analysis.application_status:
+        return _STATUS_MAPPING.get(analysis.application_status.value, default)
+    return _EMAIL_TYPE_MAPPING.get(analysis.email_type, default)
+
+
+def _extract_app_date(analysis, email: dict):
+    app_date = analysis.application_date
+    if not app_date:
+        try:
+            app_date = dateutil_parser.parse(email['date'])
+        except Exception:
+            app_date = None
+    if app_date and app_date.tzinfo is not None:
+        app_date = app_date.astimezone(timezone.utc).replace(tzinfo=None)
+    return app_date
+
+
+def process_analysis_for_application(email: dict, analysis, user_id: int, db: Session):
+    """Match an analyzed email to an existing application and update it, or
+    create a new application. Shared by the manual Gmail sync and the
+    scheduled sync so both behave identically.
+
+    Returns (outcome, application):
+      outcome is one of:
+        "skipped_ad"       - job ad / not job related
+        "skipped_missing"  - both company and role missing
+        "skipped_ambiguous"- role unknown and company match is ambiguous
+        "skipped_status"   - matched app already has an equal/higher status
+        "updated"          - existing application updated
+        "created"          - new application created
+      application is the JobApplication row for "updated"/"created"/"skipped_status",
+      else None.
+    """
+    if analysis.email_type in ('other_job_related', 'not_job_related'):
+        return "skipped_ad", None
+
+    company_name = clean_field(analysis.company_name)
+    job_title = clean_field(analysis.job_title)
+
+    if not company_name and not job_title:
+        return "skipped_missing", None
+
+    existing, can_create = find_matching_application(
+        company_name, job_title, email['subject'], user_id, db
+    )
+
+    app_date = _extract_app_date(analysis, email)
+
+    if existing:
+        new_status = _map_status(analysis, existing.status)
+        if _STATUS_HIERARCHY.get(new_status, 0) >= _STATUS_HIERARCHY.get(existing.status, 0):
+            existing.status = new_status
+            existing.notes = f"AI analysis: {analysis.reasoning}"
+            existing.updated_at = datetime.now()
+            if app_date and (not existing.application_date or app_date > existing.application_date):
+                existing.application_date = app_date
+            db.commit()
+            db.refresh(existing)
+            return "updated", existing
+        return "skipped_status", existing
+
+    if not can_create:
+        return "skipped_ambiguous", None
+
+    new_application = JobApplication(
+        user_id=user_id,
+        gmail_message_id=email['id'],
+        company=company_name or "Unknown",
+        role=job_title or "Unknown",
+        status=_map_status(analysis, JobStatus.APPLIED),
+        application_date=app_date,
+        email_subject=email['subject'],
+        email_sender=email['sender'],
+        notes=f"AI analysis: {analysis.reasoning}"
+    )
+    db.add(new_application)
+    db.commit()
+    db.refresh(new_application)
+    return "created", new_application

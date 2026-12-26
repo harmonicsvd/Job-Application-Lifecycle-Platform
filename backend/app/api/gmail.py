@@ -1,20 +1,16 @@
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 from typing import List
-from datetime import datetime, timezone
+from datetime import datetime
 from app.services.email_processor import EmailProcessor
 from app.database import get_db, SessionLocal
-from app.models import JobApplication, JobStatus, ProcessedEmail
+from app.models import JobApplication, ProcessedEmail
 from app.schemas import JobApplicationCreate, JobApplicationResponse
-from app.schemas_ai import EmailType
-from dateutil import parser as dateutil_parser
 from app.auth import get_current_user
 from app.models import User
 from app.services.job_matching import (
-    calculate_similarity,
-    clean_field,
-    find_matching_application,
     find_similar_application,
+    process_analysis_for_application,
 )
 
 router = APIRouter(prefix="/api/gmail", tags=["gmail"])
@@ -76,133 +72,17 @@ async def run_sync_background(user_id: int, days_back: int, max_results: int, ba
             if email['id'] in processed_message_ids:
                 print(f"Skipping already processed message: {email['subject'][:50]}...")
                 continue
-            
+
             print(f"Email: {email['subject'][:50]}...")
             print(f"Type: {analysis.email_type}")
-            
-            # Skip if not a real application (job ads, etc.)
-            if analysis.email_type in ['other_job_related', 'not_job_related']:
-                print("  -> Skipping (job ad)")
-                continue
-            
-            # Normalize sentinel values ("Unknown", "N/A", ...) to missing
-            company_name = clean_field(analysis.company_name)
-            job_title = clean_field(analysis.job_title)
 
-            # Skip only if BOTH company and role are missing
-            if not company_name and not job_title:
-                print(f"  -> Skipping (missing company and role - requires review)")
-                continue
-
-            # Skip if role is missing and we can't confidently attach this
-            # email to an existing application (avoids "Unknown" role rows)
-            existing, can_create = find_matching_application(
-                company_name, job_title, email['subject'], user_id, db
-            )
-            print(f"  -> Match result: existing={existing.id if existing else None}, can_create={can_create}")
-            if existing:
-                print(f"  -> Matched application: {existing.company} - {existing.role}")
-            elif not can_create:
-                print(f"  -> Skipping (role unknown, ambiguous company match - requires review)")
-                continue
-            
-            # Create new job application
-            # Convert application date if available
-            app_date = analysis.application_date
-            if not app_date:
-                try:
-                    email_date_str = email['date']
-                    app_date = dateutil_parser.parse(email_date_str)
-                except:
-                    app_date = None
-
-            # Normalize to naive UTC so it can be compared with DB datetimes
-            if app_date and app_date.tzinfo is not None:
-                app_date = app_date.astimezone(timezone.utc).replace(tzinfo=None)
-
-            if existing:
-                # Update existing application with new status
-                print("  -> Updating existing application")
-                status_mapping = {
-                    'Applied': JobStatus.APPLIED,
-                    'Interviewing': JobStatus.INTERVIEWING,
-                    'Offer': JobStatus.OFFER,
-                    'Rejected': JobStatus.REJECTED,
-                    'Withdrawn': JobStatus.WITHDRAWN
-                }
-                
-                if analysis.application_status:
-                    new_status = status_mapping.get(analysis.application_status.value, existing.status)
-                else:
-                    email_type_mapping = {
-                        EmailType.APPLICATION_CONFIRMATION: JobStatus.APPLIED,
-                        EmailType.INTERVIEW_INVITATION: JobStatus.INTERVIEWING,
-                        EmailType.REJECTION: JobStatus.REJECTED,
-                        EmailType.OFFER: JobStatus.OFFER,
-                        EmailType.FOLLOW_UP: JobStatus.APPLIED,
-                    }
-                    new_status = email_type_mapping.get(analysis.email_type, existing.status)
-                
-                status_hierarchy = {
-                    JobStatus.APPLIED: 1,
-                    JobStatus.INTERVIEWING: 2,
-                    JobStatus.OFFER: 3,
-                    JobStatus.REJECTED: 4,
-                    JobStatus.WITHDRAWN: 5
-                }
-                
-                if status_hierarchy.get(new_status, 0) >= status_hierarchy.get(existing.status, 0):
-                    existing.status = new_status
-                    existing.notes = f"AI analysis: {analysis.reasoning}"
-                    existing.updated_at = datetime.now()
-                    if app_date and (not existing.application_date or app_date > existing.application_date):
-                        existing.application_date = app_date
-                    db.commit()
-                    db.refresh(existing)
-                    saved_applications.append(existing)
-                    continue
-                else:
-                    print(f"  -> Skipping status update (keeping {existing.status} instead of {new_status})")
-            
-            # Map AI status to our JobStatus enum
-            status_mapping = {
-                'Applied': JobStatus.APPLIED,
-                'Interviewing': JobStatus.INTERVIEWING,
-                'Offer': JobStatus.OFFER,
-                'Rejected': JobStatus.REJECTED,
-                'Withdrawn': JobStatus.WITHDRAWN
-            }
-            
-            if analysis.application_status:
-                status = status_mapping.get(analysis.application_status.value, JobStatus.APPLIED)
+            outcome, app = process_analysis_for_application(email, analysis, user_id, db)
+            if outcome in ("updated", "created"):
+                saved_applications.append(app)
+                update_user_sync_status(user_id, None, None, None, len(saved_applications))
+                print(f"  -> {outcome}: {app.company} - {app.role} ({app.status})")
             else:
-                email_type_mapping = {
-                    EmailType.APPLICATION_CONFIRMATION: JobStatus.APPLIED,
-                    EmailType.INTERVIEW_INVITATION: JobStatus.INTERVIEWING,
-                    EmailType.REJECTION: JobStatus.REJECTED,
-                    EmailType.OFFER: JobStatus.OFFER,
-                    EmailType.FOLLOW_UP: JobStatus.APPLIED,
-                }
-                status = email_type_mapping.get(analysis.email_type, JobStatus.APPLIED)
-            
-            new_application = JobApplication(
-                user_id=user_id,
-                gmail_message_id=email['id'],
-                company=company_name or "Unknown",
-                role=job_title or "Unknown",
-                status=status,
-                application_date=app_date,
-                email_subject=email['subject'],
-                email_sender=email['sender'],
-                notes=f"AI analysis: {analysis.reasoning}"
-            )
-            
-            db.add(new_application)
-            db.commit()
-            db.refresh(new_application)
-            
-            saved_applications.append(new_application)
-            update_user_sync_status(user_id, None, None, None, len(saved_applications))
+                print(f"  -> Skipping ({outcome})")
         
         # Mark as completed or partial/error based on fetch/quota failures
         print(f"[Sync] Processing complete. Total job emails: {len(job_emails)}, Saved: {len(saved_applications)}, quota_hit={quota_hit}, fetch_failed={fetch_failed}")
