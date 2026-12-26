@@ -153,13 +153,18 @@ class EmailProcessor:
                     elif "error" in str(analysis.reasoning).lower():
                         print(f"[Processor] ✗ {email['subject'][:40]}... - ERROR: {analysis.reasoning[:50]}")
 
-                # Record every analyzed message ID (job-related or not) so
-                # future syncs skip them before spending Groq tokens.
-                # Done before the quota check so partially-analyzed batches count too.
+                # Record every successfully-analyzed message ID (job-related or
+                # not) so future syncs skip them before spending Groq tokens.
+                # Failed analyses (safe-default error results) are NOT recorded
+                # so they get retried on the next sync. Done before the quota
+                # check so partially-analyzed batches count too.
+                _ERROR_PREFIXES = ("Batch analysis error", "Request too large")
+                batch_items = analyzed_emails[base_done:]
                 batch_message_ids = [
                     item['email'].get('id')
-                    for item in analyzed_emails[base_done:]
+                    for item in batch_items
                     if item['email'].get('id')
+                    and not (item['analysis'].reasoning or "").startswith(_ERROR_PREFIXES)
                 ]
                 self._record_processed_emails(batch_message_ids)
 
