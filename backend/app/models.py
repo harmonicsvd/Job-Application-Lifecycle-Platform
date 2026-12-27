@@ -14,6 +14,11 @@ class JobStatus(str, enum.Enum):
 
 class JobApplication(Base):
     __tablename__ = "job_applications"
+    __table_args__ = (
+        # Idempotency guard: one application row per Gmail message per user.
+        # NULLs are allowed (manually created rows may lack a message id).
+        UniqueConstraint('user_id', 'gmail_message_id', name='uq_jobapp_user_msg'),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
