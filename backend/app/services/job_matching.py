@@ -11,9 +11,10 @@ from datetime import datetime, timezone
 from typing import Optional, Tuple
 
 from dateutil import parser as dateutil_parser
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import JobApplication, JobStatus
+from app.models import JobApplication, JobStatus, ProcessedEmail
 from app.schemas_ai import EmailType
 
 # Values the LLM sometimes returns instead of real data
@@ -191,24 +192,59 @@ def _extract_app_date(analysis, email: dict):
     return app_date
 
 
+def _mark_processed(db: Session, user_id: int, message_id: Optional[str]):
+    """Record a Gmail message ID as fully handled so future syncs skip it.
+    Called only after the email has been matched/saved/skipped - never before,
+    so a crash mid-save leaves the email eligible for retry."""
+    if not message_id:
+        return
+    exists = db.query(ProcessedEmail.id).filter(
+        ProcessedEmail.user_id == user_id,
+        ProcessedEmail.gmail_message_id == message_id,
+    ).first()
+    if not exists:
+        db.add(ProcessedEmail(user_id=user_id, gmail_message_id=message_id))
+        db.commit()
+
+
 def process_analysis_for_application(email: dict, analysis, user_id: int, db: Session):
     """Match an analyzed email to an existing application and update it, or
     create a new application. Shared by the manual Gmail sync and the
     scheduled sync so both behave identically.
+
+    Marks the Gmail message as processed only after it has been fully handled,
+    so interrupted syncs retry the email instead of losing it.
 
     Returns (outcome, application):
       outcome is one of:
         "skipped_ad"       - job ad / not job related
         "skipped_missing"  - both company and role missing
         "skipped_ambiguous"- role unknown and company match is ambiguous
-        "skipped_status"   - matched app already has an equal/higher status
+        "skipped_status"   - matched app already has an equal/higher status,
+                             or this message was already saved
         "updated"          - existing application updated
         "created"          - new application created
       application is the JobApplication row for "updated"/"created"/"skipped_status",
       else None.
     """
+    outcome, app = _process_analysis_for_application(email, analysis, user_id, db)
+    _mark_processed(db, user_id, email.get('id'))
+    return outcome, app
+
+
+def _process_analysis_for_application(email: dict, analysis, user_id: int, db: Session):
     if analysis.email_type in ('other_job_related', 'not_job_related'):
         return "skipped_ad", None
+
+    # Idempotency: this exact Gmail message already produced a row - do nothing.
+    message_id = email.get('id')
+    if message_id:
+        already = db.query(JobApplication).filter(
+            JobApplication.user_id == user_id,
+            JobApplication.gmail_message_id == message_id,
+        ).first()
+        if already:
+            return "skipped_status", already
 
     company_name = clean_field(analysis.company_name)
     job_title = clean_field(analysis.job_title)
@@ -240,7 +276,7 @@ def process_analysis_for_application(email: dict, analysis, user_id: int, db: Se
 
     new_application = JobApplication(
         user_id=user_id,
-        gmail_message_id=email['id'],
+        gmail_message_id=message_id,
         company=company_name or "Unknown",
         role=job_title or "Unknown",
         status=_map_status(analysis, JobStatus.APPLIED),
@@ -250,6 +286,16 @@ def process_analysis_for_application(email: dict, analysis, user_id: int, db: Se
         notes=f"AI analysis: {analysis.reasoning}"
     )
     db.add(new_application)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Unique constraint (user_id, gmail_message_id) caught a concurrent
+        # insert - the row already exists, treat as handled.
+        db.rollback()
+        existing = db.query(JobApplication).filter(
+            JobApplication.user_id == user_id,
+            JobApplication.gmail_message_id == message_id,
+        ).first() if message_id else None
+        return ("skipped_status", existing) if existing else ("skipped_status", None)
     db.refresh(new_application)
     return "created", new_application
