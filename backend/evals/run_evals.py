@@ -91,8 +91,10 @@ def main():
     if service.quota_hit:
         print("WARNING: Groq quota exhausted mid-run - results are partial")
 
-    # Persist raw predictions immediately - scoring bugs must never burn tokens
-    raw_path = os.path.join(RESULTS_DIR, f"predictions_batch{args.batch_size}.json")
+    # Persist raw predictions immediately - scoring bugs must never burn tokens.
+    # Include dataset name so runs on different datasets don't overwrite each other.
+    dataset_tag = os.path.splitext(os.path.basename(args.dataset))[0]
+    raw_path = os.path.join(RESULTS_DIR, f"predictions_{dataset_tag}_batch{args.batch_size}.json")
     with open(raw_path, "w") as f:
         json.dump([
             {
@@ -166,7 +168,7 @@ def main():
         "mismatches": mismatches,
         "predictions": all_predictions,
     }
-    out_path = os.path.join(RESULTS_DIR, f"results_batch{args.batch_size}.json")
+    out_path = os.path.join(RESULTS_DIR, f"results_{dataset_tag}_batch{args.batch_size}.json")
     with open(out_path, "w") as f:
         json.dump(out, f, indent=2, ensure_ascii=False, default=str)
     print(f"\nSaved to {out_path}")
