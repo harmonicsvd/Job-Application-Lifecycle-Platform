@@ -45,6 +45,7 @@ class GroqAIService(AIServiceBase):
             raise ValueError("No Groq API key configured. Please set up your API key in settings.")
         self.client = Groq(api_key=self.api_key)
         self.quota_hit = False
+        self.compact_prompt = False
         # Token usage tracking (reset per analyze_emails_batch call)
         self.total_prompt_tokens = 0
         self.total_completion_tokens = 0
@@ -401,6 +402,9 @@ IMPORTANT:
     def _build_batch_prompt(self, emails: List[Dict[str, str]], seen_companies: Optional[set] = None) -> str:
         """Build a prompt for analyzing multiple emails at once"""
 
+        if self.compact_prompt:
+            return self._build_compact_batch_prompt(emails, seen_companies)
+
         # Format seen companies context
         companies_context = ""
         if seen_companies:
@@ -489,3 +493,44 @@ Companies already seen in this sync session:
     - If you see a company that matches a previously seen company, use the same company name to maintain consistency
     """
         return prompt
+
+    def _build_compact_batch_prompt(self, emails: List[Dict[str, str]], seen_companies: Optional[set] = None) -> str:
+        """Compressed variant of _build_batch_prompt - same rules, ~50% fewer tokens"""
+        companies_context = ""
+        if seen_companies:
+            companies_context = "\n".join(f"- {c}" for c in seen_companies)
+
+        emails_text = ""
+        for idx, email in enumerate(emails, 1):
+            emails_text += f"""
+EMAIL {idx}:
+Subject: {email['subject']}
+From: {email['sender']}
+Date: {email.get('date', 'Not specified')}
+Body: {email['body'][:3000]}
+"""
+
+        return f"""Classify each email below for a job application tracker. is_job_related=true ONLY for responses to applications the user submitted (confirmations, updates, interviews, rejections, offers) - NOT job ads, newsletters, or "apply now" invitations.
+
+Companies seen this session:
+{companies_context if companies_context else "None"}
+{emails_text}
+email_type (only if is_job_related=true):
+- application_confirmation: acknowledges receipt / under review ("we received your application", "under consideration")
+- interview_invitation: interview, assessment/test (HackerRank, Codility, CodeSignal), next stage, "recruiter will be in touch"
+- rejection: declined / moving forward with other candidates
+- offer: job offer extended
+- follow_up: status update, no stage change
+- other_job_related: job-related but none of the above
+
+Return JSON only: {{"results": [{{"is_job_related": bool, "email_type": "application_confirmation|interview_invitation|rejection|offer|follow_up|other_job_related|not_job_related", "company_name": str|null, "job_title": str|null, "application_date": "YYYY-MM-DD|null", "interview_date": "YYYY-MM-DD|null", "application_status": "Applied|Interviewing|Offer|Rejected|Withdrawn|null", "requires_review": bool, "confidence_score": 0.0-1.0, "reasoning": str}}]}} - exactly {len(emails)} results, same order as emails.
+
+Rules:
+- null for missing fields; never guess or use "Unknown"
+- application_status must match email_type: confirmation→Applied, interview_invitation→Interviewing, rejection→Rejected, offer→Offer
+- job_title: subject first, then body; null if unclear
+- company_name: the hiring company, NOT the platform (HackerRank, Codility etc. are platforms)
+- reuse company names from the seen-companies list for consistency
+- "application under review / taken into consideration" = application_confirmation, NOT interview_invitation
+- assessment submission confirmations = interview_invitation
+"""

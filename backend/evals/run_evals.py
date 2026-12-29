@@ -71,6 +71,10 @@ def main():
     parser.add_argument("--batch-size", type=int, default=3, help="Groq sub-batch size (default: 3)")
     parser.add_argument("--user-id", type=int, default=6, help="User whose Groq key to use")
     parser.add_argument("--dataset", default=DATASET_PATH, help="Path to labeled JSONL")
+    parser.add_argument("--body-limit", type=int, default=None,
+                        help="Truncate email bodies to N chars before analysis (default: service's own limit)")
+    parser.add_argument("--compact", action="store_true",
+                        help="Use the compressed instruction prompt")
     args = parser.parse_args()
 
     records = [json.loads(l) for l in open(args.dataset) if l.strip()]
@@ -80,12 +84,18 @@ def main():
         sys.exit("No labeled emails found - fill in 'expected' fields first (see LABELING.md)")
 
     email_data = [
-        {"subject": r["subject"], "sender": r["sender"], "body": r["body"], "date": r["date"]}
+        {
+            "subject": r["subject"],
+            "sender": r["sender"],
+            "body": r["body"][:args.body_limit] if args.body_limit else r["body"],
+            "date": r["date"],
+        }
         for r in labeled
     ]
 
     service = GroqAIService(user_id=args.user_id)
-    print(f"Analyzing with batch_size={args.batch_size} ...")
+    service.compact_prompt = args.compact
+    print(f"Analyzing with batch_size={args.batch_size}{' + compact prompt' if args.compact else ''} ...")
     analyses = service.analyze_emails_batch(email_data, batch_size=args.batch_size)
 
     if service.quota_hit:
@@ -94,7 +104,8 @@ def main():
     # Persist raw predictions immediately - scoring bugs must never burn tokens.
     # Include dataset name so runs on different datasets don't overwrite each other.
     dataset_tag = os.path.splitext(os.path.basename(args.dataset))[0]
-    raw_path = os.path.join(RESULTS_DIR, f"predictions_{dataset_tag}_batch{args.batch_size}.json")
+    variant_tag = (f"_bl{args.body_limit}" if args.body_limit else "") + ("_compact" if args.compact else "")
+    raw_path = os.path.join(RESULTS_DIR, f"predictions_{dataset_tag}_batch{args.batch_size}{variant_tag}.json")
     with open(raw_path, "w") as f:
         json.dump([
             {
@@ -160,6 +171,7 @@ def main():
     out = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "batch_size": args.batch_size,
+        "body_limit": args.body_limit,
         "model": service.model,
         "emails": len(analyses),
         "tokens": tokens,
@@ -168,7 +180,7 @@ def main():
         "mismatches": mismatches,
         "predictions": all_predictions,
     }
-    out_path = os.path.join(RESULTS_DIR, f"results_{dataset_tag}_batch{args.batch_size}.json")
+    out_path = os.path.join(RESULTS_DIR, f"results_{dataset_tag}_batch{args.batch_size}{variant_tag}.json")
     with open(out_path, "w") as f:
         json.dump(out, f, indent=2, ensure_ascii=False, default=str)
     print(f"\nSaved to {out_path}")
